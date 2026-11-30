@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { AlertTriangle, ChevronDown, ChevronRight, FilePlus2, MessageSquareWarning, ReceiptText } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { useI18n } from "@/lib/i18n";
@@ -69,6 +69,22 @@ export function ProjectBilling({ project, client }: SectionProps) {
     if (!viewer) return navigate(`/finance/billing?file=${id}`);
     setViewingId(id);
   };
+  // Opened from the notification bubble: /projects/<id>/billing?file=<id> shows that quote straight away.
+  const [params, setParams] = useSearchParams();
+  const wantedFile = Number(params.get("file"));
+  useEffect(() => {
+    if (!wantedFile || !viewer) return;
+    if (files.length === 0) return;
+    if (files.some((f) => f.id === wantedFile)) {
+      setTab("quotes");
+      setViewingId(wantedFile);
+    }
+    setParams((p) => {
+      const next = new URLSearchParams(p);
+      next.delete("file");
+      return next;
+    }, { replace: true });
+  }, [wantedFile, viewer, files, setParams]);
   const viewing = files.find((f) => f.id === viewingId) ?? null;
   const pillMode = viewer ? "client" : "staff";
   const openRequests = requests.filter((r) => r.status === "open" && mine.some((f) => f.id === r.file_id));
@@ -90,7 +106,7 @@ export function ProjectBilling({ project, client }: SectionProps) {
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className={cn("grid flex-1 gap-3 sm:grid-cols-3", viewer ? "xl:grid-cols-4" : "xl:grid-cols-5")}>
+        <div className={cn("grid w-full flex-1 grid-cols-2 gap-3 sm:w-auto sm:grid-cols-3 [&>:last-child:nth-child(odd)]:col-span-2 sm:[&>:last-child:nth-child(odd)]:col-span-1", viewer ? "xl:grid-cols-4" : "xl:grid-cols-5")}>
           {cards.map((c) => (
             <Card key={c.label} className="gap-1 px-4 py-3.5">
               <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">{c.label}</p>
@@ -99,7 +115,7 @@ export function ProjectBilling({ project, client }: SectionProps) {
           ))}
         </div>
         {canManage ? (
-          <Button variant="outline" onClick={() => navigate("/finance/billing")}>
+          <Button variant="outline" className="w-full sm:w-auto" onClick={() => navigate("/finance/billing")}>
             <ReceiptText className="size-4" />
             {t("pb.openMgmt")}
           </Button>
@@ -207,7 +223,7 @@ export function ProjectBilling({ project, client }: SectionProps) {
                   )}
                   <button type="button" className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1 text-left" onClick={() => open(q.id)}>
                     <span className="font-semibold tabular-nums">{q.number}</span>
-                    <span className="min-w-0 flex-1 truncate">{q.title}</span>
+                    <span className="min-w-[8rem] flex-1 break-words sm:min-w-0 sm:truncate">{q.title}</span>
                     {kids.length ? (
                       <span className="hidden text-xs text-muted-foreground sm:inline">
                         {t("pb.versions", { n: versionsOf(q, mine).length })}

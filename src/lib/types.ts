@@ -383,6 +383,8 @@ export type BillingFile = {
   amount: number;
   issued_on: string | null;
   due_on: string | null;
+  /** The day the invoice was paid; null while it is not paid. */
+  paid_on: string | null;
   status: string;
   published: number;
   /** The final approved version of a quote (no more versions after it). */

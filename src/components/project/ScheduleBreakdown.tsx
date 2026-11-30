@@ -159,7 +159,68 @@ export function ScheduleBreakdown({
         </Button>
       </div>
 
-      <Card className="gap-0 overflow-hidden p-0">
+      {/* Phone: the sheet becomes a list of cards (the wide table below is for larger screens). */}
+      <div className="space-y-2 md:hidden">
+        <div className="rounded-xl border bg-card px-3 py-3">
+          <p className="font-display text-lg leading-tight" style={{ color: "#ed7d1e" }}>
+            {project.name}
+          </p>
+          <p className="text-sm text-foreground/80">{scheduleName}</p>
+          {span ? (
+            <p className="mt-1 text-xs font-semibold tabular-nums text-muted-foreground">
+              {[durationLabel(span, fr), periodLabel(span, fr), span.start && span.end ? `${shortDate(span.start)} → ${shortDate(span.end)}` : ""].filter(Boolean).join(" · ")}
+            </p>
+          ) : null}
+        </div>
+        {rows.length === 0 ? <p className="rounded-xl border px-4 py-8 text-center text-sm text-muted-foreground">{t("wbs.empty")}</p> : null}
+        {rows.map((row) => {
+          const isPhase = row.kind === "phase";
+          const isBreak = row.kind === "break";
+          const bg = isPhase ? `color-mix(in srgb, ${color} 22%, var(--card))` : isBreak ? "color-mix(in srgb, var(--foreground) 12%, var(--card))" : undefined;
+          const meta = [durationLabel(row, fr), periodLabel(row, fr), row.start || row.end ? `${shortDate(row.start)} → ${shortDate(row.end)}` : ""].filter(Boolean).join(" · ");
+          return (
+            <div key={row.task.id} role="button" tabIndex={0} onClick={() => onOpen(row.task.id)} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && e.target === e.currentTarget && onOpen(row.task.id)} className={cn("rounded-xl border px-3 py-2.5", row.depth === 1 && "ml-4")} style={{ background: bg }}>
+              <div className="flex items-start gap-2">
+                <span className="mt-0.5 w-5 shrink-0 text-[10px] tabular-nums text-muted-foreground">{row.n}</span>
+                <div className="min-w-0 flex-1">
+                  <p className={cn("break-words text-sm", (isPhase || isBreak) && "font-bold")}>{row.task.title}</p>
+                  {meta ? <p className="mt-0.5 text-xs tabular-nums text-muted-foreground">{meta}</p> : null}
+                  {isBreak ? null : (
+                    <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
+                      <span>{statusOf(row)}</span>
+                      <span className="font-semibold tabular-nums text-foreground">{row.progress}%</span>
+                      {responsibleOf(row) ? <span>{responsibleOf(row)}</span> : null}
+                    </p>
+                  )}
+                  {row.task.description ? <p className="mt-1 text-xs text-muted-foreground">{row.task.description}</p> : null}
+                </div>
+                {readOnly ? null : (
+                  <span className="flex shrink-0 items-center" onClick={(e) => e.stopPropagation()}>
+                    {onEdit ? (
+                      <button type="button" aria-label={t("sch.modify")} className="rounded p-1.5 hover:bg-foreground/10" onClick={() => onEdit(row.task.id)}>
+                        <Pencil className="size-4" />
+                      </button>
+                    ) : null}
+                    {isPhase ? (
+                      <button type="button" aria-label={t("wbs.addTask")} className="rounded p-1.5 hover:bg-foreground/10" onClick={() => onAdd("task", row.task.id)}>
+                        <Plus className="size-4" />
+                      </button>
+                    ) : null}
+                    <button type="button" aria-label={t("pnav.up")} className="rounded p-1.5 hover:bg-foreground/10" onClick={() => void move(row, -1)}>
+                      <ArrowUp className="size-4" />
+                    </button>
+                    <button type="button" aria-label={t("pnav.down")} className="rounded p-1.5 hover:bg-foreground/10" onClick={() => void move(row, 1)}>
+                      <ArrowDown className="size-4" />
+                    </button>
+                  </span>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      <Card className="hidden gap-0 overflow-hidden p-0 md:block">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[1180px] border-collapse text-[12px]">
             <thead>
@@ -169,7 +230,6 @@ export function ScheduleBreakdown({
                     {h}
                   </th>
                 ))}
-                <th className="w-16" />
               </tr>
             </thead>
             <tbody>
@@ -186,7 +246,6 @@ export function ScheduleBreakdown({
                 <td className="border-r border-border/50 px-2 whitespace-nowrap font-semibold tabular-nums">{span?.weekStart ?? ""}</td>
                 <td className="border-r border-border/50 px-2 whitespace-nowrap font-semibold tabular-nums">{span?.weekEnd ?? ""}</td>
                 <td colSpan={4} />
-                <td />
               </tr>
               {rows.map((row) => {
                 const isPhase = row.kind === "phase";
@@ -207,9 +266,13 @@ export function ScheduleBreakdown({
                     <td className="border-r border-border/50 px-2 whitespace-nowrap">{isBreak ? "" : statusOf(row)}</td>
                     <td className="border-r border-border/50 px-2 whitespace-nowrap">{isBreak ? "" : responsibleOf(row)}</td>
                     <td className="border-r border-border/50 px-2 text-right tabular-nums">{isBreak ? "" : `${row.progress}%`}</td>
-                    <td className="border-r border-border/50 px-2">{row.task.description ?? ""}</td>
-                    <td className="px-1" onClick={(e) => e.stopPropagation()}>
-                      <span className={cn("flex items-center justify-end gap-0.5 opacity-0 transition-opacity group-hover:opacity-100", readOnly && "hidden")}>
+                    {/* Notes: the row buttons appear over its right edge on hover, so no column of their own is needed. */}
+                    <td className="relative px-2">
+                      {row.task.description ?? ""}
+                      <span
+                        onClick={(e) => e.stopPropagation()}
+                        className={cn("absolute right-1 top-1/2 flex -translate-y-1/2 items-center gap-0.5 rounded bg-card/95 px-0.5 shadow-sm opacity-0 transition-opacity group-hover:opacity-100", readOnly && "hidden")}
+                      >
                         {onEdit ? (
                           <button type="button" title={t("sch.modify")} aria-label={t("sch.modify")} className="rounded p-1 hover:bg-foreground/10" onClick={() => onEdit(row.task.id)}>
                             <Pencil className="size-3.5" />
@@ -233,7 +296,7 @@ export function ScheduleBreakdown({
               })}
               {rows.length === 0 ? (
                 <tr>
-                  <td colSpan={13} className="px-4 py-10 text-center text-sm text-muted-foreground">
+                  <td colSpan={12} className="px-4 py-10 text-center text-sm text-muted-foreground">
                     {t("wbs.empty")}
                   </td>
                 </tr>

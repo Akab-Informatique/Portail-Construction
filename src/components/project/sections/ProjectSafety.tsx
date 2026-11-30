@@ -159,28 +159,28 @@ export function ProjectSafety({ project, people }: SectionProps) {
   return (
     <div className="space-y-5">
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        <Card className="flex-row items-center gap-4 p-5">
+        <Card className="flex-row flex-wrap items-center gap-x-4 gap-y-3 p-4 sm:flex-nowrap sm:p-5">
           <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-primary/15 text-primary shadow-[inset_0_1px_0_rgba(255,255,255,0.5)]">
             <FolderOpen className="size-6" />
           </span>
-          <div className="min-w-0 flex-1">
+          <div className="min-w-0 flex-1 basis-40">
             <p className="font-display text-lg leading-tight tracking-wide">{t("sst.folderTitle")}</p>
             {folderNote ? <p className="mt-0.5 text-xs text-muted-foreground">{folderNote}</p> : null}
           </div>
-          <Button variant="outline" onClick={() => void openSecurityFolder()} disabled={finding}>
+          <Button variant="outline" className="w-full sm:w-auto" onClick={() => void openSecurityFolder()} disabled={finding}>
             {finding ? <Loader2 className="size-4 animate-spin" /> : <FolderOpen className="size-4" />}
             {t("sst.openFolder")}
           </Button>
         </Card>
-        <Card className="flex-row items-center gap-4 p-5">
+        <Card className="flex-row flex-wrap items-center gap-x-4 gap-y-3 p-4 sm:flex-nowrap sm:p-5">
           <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-destructive/10 text-destructive shadow-[inset_0_1px_0_rgba(255,255,255,0.4)]">
             <ShieldAlert className="size-6" />
           </span>
-          <div className="min-w-0 flex-1">
+          <div className="min-w-0 flex-1 basis-40">
             <p className="font-display text-lg leading-tight tracking-wide">{t("sst.formTitle")}</p>
             <p className="text-xs text-muted-foreground">{t("sst.count", { n: items.length })}</p>
           </div>
-          <Button onClick={openNew}>
+          <Button className="w-full sm:w-auto" onClick={openNew}>
             <Plus className="size-4" />
             {t("sst.report")}
           </Button>

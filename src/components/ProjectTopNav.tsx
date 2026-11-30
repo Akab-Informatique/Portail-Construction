@@ -2,7 +2,7 @@ import { Fragment, useCallback, useEffect, useState } from "react";
 import { and, eq } from "drizzle-orm";
 import { db, schema } from "../db";
 import { AUTO_NOTES_EVENT } from "@/lib/task-activity";
-import { Link, NavLink } from "react-router-dom";
+import { Link, NavLink, useLocation } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { useI18n } from "@/lib/i18n";
@@ -33,6 +33,11 @@ export function ProjectTopNav({ project, backLabel }: { project: Project; backLa
     window.addEventListener(AUTO_NOTES_EVENT, countAuto);
     return () => window.removeEventListener(AUTO_NOTES_EVENT, countAuto);
   }, [countAuto]);
+  const { pathname } = useLocation();
+  useEffect(() => {
+    // Phone: the tabs scroll sideways, so the open one is brought into view.
+    document.querySelector("[data-project-nav] [aria-current='page']")?.scrollIntoView({ inline: "center", block: "nearest" });
+  }, [pathname]);
   const allowed = visibleProjectModules(user, permissions, project.id);
   const groups = PROJECT_NAV_GROUPS.map((g) => ({ ...g, items: g.items.filter((n) => allowed.includes(n.id)) })).filter((g) => g.items.length > 0);
 
@@ -53,7 +58,8 @@ export function ProjectTopNav({ project, backLabel }: { project: Project; backLa
         </Link>
         <span className="h-6 w-px shrink-0 bg-border" aria-hidden />
 
-        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1 gap-y-2 px-1">
+        {/* Phone: one scrolling row (the active tab is brought into view); from sm up the tabs wrap as before. */}
+        <div data-project-nav className="flex min-w-0 flex-1 flex-nowrap items-center gap-x-1 gap-y-2 overflow-x-auto px-1 pb-2 [scrollbar-width:none] sm:flex-wrap sm:pb-0 sm:overflow-visible [&::-webkit-scrollbar]:hidden">
           {groups.map((group, gi) => (
             <Fragment key={group.id}>
               {gi > 0 ? <span className="mx-1 hidden h-5 w-px shrink-0 bg-border sm:block" aria-hidden /> : null}

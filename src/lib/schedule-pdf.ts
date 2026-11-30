@@ -131,14 +131,24 @@ export async function exportSchedulePdf(input: {
   y = drawHeader(y);
 
   // row 1: the project's name, in orange
-  const titleH = 26;
+  // The title stays inside its own column: the font shrinks to fit, and the text wraps when even the smallest size is too wide.
+  const titleText = `${input.projectName}  ·  ${input.scheduleName || labels.title}`;
+  const titleMaxW = widths[1] - 8;
   pdf.setFont("helvetica", "bold");
+  let titleSize = 15;
+  pdf.setFontSize(titleSize);
+  while (titleSize > 9 && pdf.getTextWidth(titleText) > titleMaxW) {
+    titleSize -= 0.5;
+    pdf.setFontSize(titleSize);
+  }
+  const titleLines = pdf.splitTextToSize(titleText, titleMaxW) as string[];
+  const titleH = Math.max(26, titleLines.length * (titleSize + 2) + 10);
   pdf.setFontSize(6);
   pdf.setTextColor(120, 120, 120);
   pdf.text("1", xs[0] + 3, y + 16);
-  pdf.setFontSize(15);
+  pdf.setFontSize(titleSize);
   pdf.setTextColor(...ORANGE);
-  pdf.text(`${input.projectName}  ·  ${input.scheduleName || labels.title}`, xs[1] + 4, y + 18);
+  pdf.text(titleLines, xs[1] + 4, y + 8 + titleSize);
   // The totals of the whole schedule on that first line, as on screen: duration, period, first and last day, first and last week.
   const span = scheduleSpan(rows);
   if (span) {

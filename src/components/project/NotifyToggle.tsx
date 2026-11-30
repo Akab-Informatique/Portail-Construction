@@ -1,17 +1,23 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Bell } from "lucide-react";
-import { readEventPref, writeEventPref, type EventKind, type EventPref } from "@/lib/notify-events";
+import { onEventSwitchReset, readEventPref, resetEventSwitch, writeEventPref, type EventKind, type EventPref } from "@/lib/notify-events";
 import { useI18n } from "@/lib/i18n";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 
 /**
- * One line with a switch: tell the project's people about this kind of event. It remembers how it was left, so the choice is
- * made once and never asked again with a pop-up. When on, email and/or text message can be picked.
+ * One line with a switch: tell the project's people about this action. The switch starts off each time the action begins and
+ * goes back to off once the notification is sent, so the administrator chooses again at every action. Only the way (email,
+ * text message) is remembered.
  */
 export function NotifyToggle({ kind, who }: { kind: EventKind; who: "clients" | "staff" }) {
   const { t } = useI18n();
-  const [pref, setPref] = useState<EventPref>(() => readEventPref(kind));
+  const [pref, setPref] = useState<EventPref>(() => ({ ...readEventPref(kind), on: false }));
+  useEffect(() => {
+    resetEventSwitch(kind);
+    setPref((p) => ({ ...p, on: false }));
+    return onEventSwitchReset(kind, () => setPref((p) => ({ ...p, on: false })));
+  }, [kind]);
   const set = (next: EventPref) => {
     setPref(next);
     writeEventPref(kind, next);

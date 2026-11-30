@@ -339,6 +339,7 @@ export function BillingFileDialog({
                 {shown.title}
                 {shown.issued_on ? ` · ${formatDate(shown.issued_on, locale)}` : ""}
                 {shown.kind === "invoice" && shown.due_on ? ` · ${t("billing.due")} ${formatDate(shown.due_on, locale)}` : ""}
+                {shown.kind === "invoice" && shown.status === "paid" && shown.paid_on ? ` · ${t("billing.paidDate")} ${formatDate(shown.paid_on, locale)}` : ""}
                 {` · ${priceLabel(shown, shown.amount, locale, t("billing.tm.short"))}`}
               </p>
               <div className="flex flex-wrap gap-2">

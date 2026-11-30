@@ -438,6 +438,8 @@ export const billing_files = pgTable("billing_files", {
   amount: real("amount").notNull().default(0),
   issued_on: text("issued_on"),
   due_on: text("due_on"),
+  /** The day an invoice was paid (yyyy-mm-dd); null while it is not paid. */
+  paid_on: text("paid_on"),
   status: text("status").notNull().default("sent"),
   /** 1 = this version of the quote is the final approved one: no more versions, only add-ons from then on. */
   is_final: integer("is_final").notNull().default(0),

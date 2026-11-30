@@ -135,8 +135,8 @@ export function BillingEditor({
             {t("invoice.addLine")}
           </Button>
         </div>
-        <div className="overflow-hidden rounded-md border">
-          <table className="w-full text-sm">
+        <div className="overflow-x-auto rounded-md border">
+          <table className="w-full min-w-[560px] text-sm sm:min-w-0">
             <thead className="bg-muted/40 text-left text-[11px] uppercase tracking-wider text-muted-foreground">
               <tr>
                 <th className="px-3 py-2 font-medium">{t("invoice.col.description")}</th>

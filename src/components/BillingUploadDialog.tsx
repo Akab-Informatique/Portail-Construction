@@ -95,6 +95,7 @@ export function BillingUploadDialog({
   const [total, setTotal] = useState("");
   const [tm, setTm] = useState(false);
   const [status, setStatus] = useState("sent");
+  const [paidOn, setPaidOn] = useState("");
 
   const kind = target?.kind ?? "invoice";
   const parent = target?.parent ?? null;
@@ -168,6 +169,7 @@ export function BillingUploadDialog({
       setTotal(r.amount ? String(r.amount) : "");
       setTm(false);
       setStatus("sent");
+      setPaidOn("");
       if (!BILLING_AI_ENABLED) {
         setAiMessage(null);
       } else if (result.extracted) {
@@ -235,6 +237,7 @@ export function BillingUploadDialog({
         issued_on: issuedOn || null,
         due_on: dueOn || null,
         status: kind === "invoice" ? status : "sent",
+        paid_on: kind === "invoice" && status === "paid" ? paidOn || null : null,
         project_id: projectId === NONE ? null : Number(projectId),
       };
       await saveFileDetails(record, details, publish);
@@ -245,7 +248,7 @@ export function BillingUploadDialog({
           projectId: details.project_id,
           audience: "clients",
           subject: `${t(kind === "invoice" ? "nt.subject.invoice" : "nt.subject.quote")} · ${details.number || details.title}`,
-          text: `${details.title || details.number}\n\n${window.location.origin}/billing`,
+          text: `${details.title || details.number}\n\n${window.location.origin}/projects/${details.project_id}/project_billing`,
         });
       }
       onDone();
@@ -438,6 +441,11 @@ export function BillingUploadDialog({
                     <SelectItem value="paid">{t("status.paid")}</SelectItem>
                   </SelectContent>
                 </Select>
+              </Field>
+            ) : null}
+            {kind === "invoice" && status === "paid" ? (
+              <Field label={t("billing.paidDate")}>
+                <Input type="date" value={paidOn} onChange={(e) => setPaidOn(e.target.value)} />
               </Field>
             ) : null}
             <Field label={t("billing.description")}>

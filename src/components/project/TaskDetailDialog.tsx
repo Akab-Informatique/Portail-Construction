@@ -7,6 +7,7 @@ import type { MessageKey } from "@/lib/i18n/en";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { projectColor } from "@/lib/project-colors";
 import type { Dep } from "@/lib/schedule-forecast";
+import { businessDays, isoDate } from "@/lib/schedule-tree";
 import type { Project, User as Person } from "@/lib/types";
 import { Attachments } from "@/components/project/Attachments";
 import type { Task } from "@/components/project/TaskDrawer";
@@ -19,8 +20,6 @@ import { cn } from "@/lib/utils";
 type CheckItem = typeof schema.task_checklist.$inferSelect;
 type TaskNote = typeof schema.task_notes.$inferSelect;
 
-const DAY = 86400000;
-const spanDays = (a: string, b: string) => Math.round((new Date(`${b}T00:00:00`).getTime() - new Date(`${a}T00:00:00`).getTime()) / DAY) + 1;
 
 /**
  * A task or a phase in a pop-up, to read: its dates, status, progress, who is on it, what it waits for, its checklist, notes
@@ -78,7 +77,7 @@ export function TaskDetailDialog({
   const progress = task.progress ?? (check.length ? Math.round((doneChecks / check.length) * 100) : isPhase ? (children.length ? Math.round((children.filter((x) => x.status === "completed").length / children.length) * 100) : 0) : task.status === "completed" ? 100 : 0);
   const waits = deps.filter((d) => d.task_id === task.id).map((d) => tasks.find((x) => x.id === d.depends_on_id)).filter((x): x is Task => Boolean(x));
   const unlocks = deps.filter((d) => d.depends_on_id === task.id).map((d) => tasks.find((x) => x.id === d.task_id)).filter((x): x is Task => Boolean(x));
-  const days = task.start_date && task.end_date ? spanDays(task.start_date, task.end_date) : null;
+  const days = task.start_date && task.end_date ? businessDays(isoDate(task.start_date), isoDate(task.end_date)) : null;
 
   const fact = (label: string, value: React.ReactNode) => (
     <div className="space-y-0.5">
@@ -135,7 +134,7 @@ export function TaskDetailDialog({
               ) : null,
             )}
             {fact(t("sch.end"), task.end_date ? formatDate(task.end_date, locale) : null)}
-            {fact(t("wbs.col.duration"), days ? t("sch.daysCount", { n: days }) : null)}
+            {fact(t("wbs.col.duration"), days !== null ? t("sch.daysCount", { n: days }) : null)}
             {fact(
               t("wbs.col.responsible"),
               task.responsible || who(task.assigned_to) ? (

@@ -438,12 +438,21 @@ export default async function handler(req: Req, res: Res) {
       if (names.length === 0) return res.status(400).json({ error: "err.badRequest" });
       if (!(await allowed(user, token, driveId, folderId || undefined, "upload"))) return deny();
       const chain = await chainOf(token, driveId, folderId || undefined);
-      const people = (await runSql("SELECT id, name, email, locale FROM users WHERE user_type = 'external' AND is_active = 1 AND email <> ''", [])).rows as unknown[][];
+      // A client account that uploads always tells the staff (the administrators), whatever the browser asks: it cannot be skipped.
+      const fromClient = (user as { user_type?: string }).user_type === "external";
+      const people = (
+        await runSql(fromClient ? "SELECT id, name, email, locale FROM users WHERE user_type = 'internal' AND is_admin = 1 AND is_active = 1 AND email <> ''" : "SELECT id, name, email, locale FROM users WHERE user_type = 'external' AND is_active = 1 AND email <> ''", [])
+      ).rows as unknown[][];
       const recipients: { id: number; name: string; email: string; locale: string }[] = [];
       for (const [id, name, email, locale] of people) {
+        if (fromClient) {
+          recipients.push({ id: Number(id), name: String(name), email: String(email), locale: String(locale || "fr") });
+          continue;
+        }
         const subjects = await loadGrants({ id: Number(id), user_type: "external" } as ApiUser);
         if (granted(subjects, chain, "view")) recipients.push({ id: Number(id), name: String(name), email: String(email), locale: String(locale || "fr") });
       }
+      const uploader = String((user as { name?: string }).name ?? "").replace(/[\r\n]+/g, " ").slice(0, 120);
       if (body.dryRun === true) return res.status(200).json({ recipients: recipients.map((r) => ({ name: r.name, email: r.email })) });
 
       const folderName = folderId ? (await getItem(token, driveId, folderId)).name : cfg.library_name || "";
@@ -461,15 +470,22 @@ export default async function handler(req: Req, res: Res) {
         const proto = String(req.headers?.["x-forwarded-proto"] || "https").split(",")[0].trim();
         if (/^[a-z0-9.-]+(:\d+)?$/i.test(host)) portal = `${proto === "http" ? "http" : "https"}://${host}`;
       }
-      const link = `${portal.replace(/\/+$/, "")}/documents`;
+      // Staff told about a client's upload go to the all-projects documents; clients go to their documents.
+      const link = `${portal.replace(/\/+$/, "")}${fromClient ? "/documents/projects" : "/documents"}`;
       let sent = 0;
       let failed = 0;
       let firstError = "";
       for (const r of recipients) {
         const fr = r.locale !== "en";
-        const subject = fr ? `Nouveau document · ${folderName}` : `New document · ${folderName}`;
+        const subject = fromClient ? (fr ? `Document déposé par ${uploader} · ${folderName}` : `Document uploaded by ${uploader} · ${folderName}`) : fr ? `Nouveau document · ${folderName}` : `New document · ${folderName}`;
         const intro = fr ? `Bonjour ${r.name},` : `Hello ${r.name},`;
-        const lead = fr ? `Un ou plusieurs documents ont été ajoutés au dossier « ${folderName} » :` : `One or more documents were added to the folder “${folderName}”:`;
+        const lead = fromClient
+          ? fr
+            ? `${uploader} a déposé un ou plusieurs documents dans le dossier « ${folderName} » :`
+            : `${uploader} uploaded one or more documents to the folder “${folderName}”:`
+          : fr
+            ? `Un ou plusieurs documents ont été ajoutés au dossier « ${folderName} » :`
+            : `One or more documents were added to the folder “${folderName}”:`;
         const open = fr ? "Ouvrir dans le portail" : "Open in the portal";
         const text = [intro, "", ...(message ? [message, ""] : []), lead, ...names.map((n) => `- ${n}`), "", `${open}: ${link}`].join("\n");
         const html = `<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.5;color:#222"><p>${escHtml(intro)}</p>${message ? `<p style="white-space:pre-wrap">${escHtml(message)}</p>` : ""}<p>${escHtml(lead)}</p><ul>${names.map((n) => `<li>${escHtml(n)}</li>`).join("")}</ul><p><a href="${link}" style="color:#e4002b;font-weight:bold">${escHtml(open)}</a></p></div>`;

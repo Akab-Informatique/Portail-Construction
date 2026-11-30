@@ -292,6 +292,8 @@ export type FileDetails = {
   issued_on: string | null;
   due_on: string | null;
   status: string;
+  /** The payment date of an invoice marked paid (today when left empty); cleared when it is not paid. */
+  paid_on?: string | null;
   project_id: number | null;
 };
 
@@ -300,7 +302,7 @@ export async function saveFileDetails(file: BillingFile, details: FileDetails, p
   await dbReady;
   await db
     .update(schema.billing_files)
-    .set({ ...details, published: publish ? 1 : file.published })
+    .set({ ...details, paid_on: details.status === "paid" ? details.paid_on || file.paid_on || new Date().toISOString().slice(0, 10) : null, published: publish ? 1 : file.published })
     .where(eq(schema.billing_files.id, file.id));
   if (publish && file.request_id) {
     await db.update(schema.billing_requests).set({ status: "answered" }).where(eq(schema.billing_requests.id, file.request_id));
@@ -308,8 +310,10 @@ export async function saveFileDetails(file: BillingFile, details: FileDetails, p
   notify();
 }
 
-export async function setFileStatus(file: BillingFile, status: string) {
-  await db.update(schema.billing_files).set({ status }).where(eq(schema.billing_files.id, file.id));
+export async function setFileStatus(file: BillingFile, status: string, paidOn?: string | null) {
+  // Paid: the payment day is the one given, else the one already saved, else today. Any other status clears it.
+  const paid_on = status === "paid" ? paidOn || file.paid_on || new Date().toISOString().slice(0, 10) : null;
+  await db.update(schema.billing_files).set({ status, paid_on }).where(eq(schema.billing_files.id, file.id));
   notify();
 }
 

@@ -510,7 +510,7 @@ export function AccountingBillingPage() {
 
       {notice ? <p className="mb-4 text-sm text-muted-foreground">{notice}</p> : null}
 
-      <div className="mb-6 grid gap-4 sm:grid-cols-3">
+      <div className="mb-4 grid grid-cols-2 gap-3 sm:mb-6 sm:grid-cols-3 sm:gap-4 [&>:last-child:nth-child(odd)]:col-span-2 sm:[&>:last-child:nth-child(odd)]:col-span-1">
         <SummaryCard label={t("billing.stat.invoiced")} value={money(paid + outstanding, locale)} hint={t("billing.stat.paidHint", { amount: money(paid, locale) })} />
         <SummaryCard label={t("billing.stat.outstanding")} value={money(outstanding, locale)} hint={t("billing.stat.invoiceCount", { n: invoices.length })} />
         <SummaryCard label={t("billing.stat.quotes")} value={money(quoted, locale)} hint={t("billing.stat.quoteCount", { n: quotes.length })} />
@@ -718,9 +718,9 @@ export function AccountingBillingPage() {
 
 function SummaryCard({ label, value, hint }: { label: string; value: string; hint: string }) {
   return (
-    <Card className="gap-1 p-4">
+    <Card className="gap-1 p-3 sm:p-4">
       <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">{label}</p>
-      <p className="font-display text-2xl font-semibold tabular-nums tracking-tight">{value}</p>
+      <p className="font-display text-xl sm:text-2xl font-semibold tabular-nums tracking-tight">{value}</p>
       <p className="text-xs text-muted-foreground">{hint}</p>
     </Card>
   );
@@ -787,8 +787,8 @@ function DocTable({
         </Button>
       </div>
       <div className="overflow-hidden rounded-xl border bg-card">
-        <table className="w-full min-w-[980px] text-sm">
-          <thead className="border-b bg-muted/40 text-left text-[11px] uppercase tracking-wider text-muted-foreground">
+        <table className="w-full text-sm md:min-w-[980px] max-md:block">
+          <thead className="border-b bg-muted/40 text-left text-[11px] uppercase tracking-wider text-muted-foreground max-md:hidden">
             <tr>
               <th className="px-4 py-3 font-medium">{t("billing.number")}</th>
               <th className="px-4 py-3 font-medium">{t("billing.client")}</th>
@@ -800,31 +800,31 @@ function DocTable({
               <th className="px-4 py-3 font-medium" />
             </tr>
           </thead>
-          <tbody className="divide-y">
+          <tbody className="divide-y max-md:block">
             {rows.map((row) => {
               const convertible = row.status === "accepted";
               return (
                 <tr
                   key={row.id}
-                  className="cursor-pointer hover:bg-muted/30"
+                  className="cursor-pointer hover:bg-muted/30 max-md:grid max-md:grid-cols-2 max-md:items-center max-md:gap-x-3 max-md:gap-y-1 max-md:px-2 max-md:py-3"
                   onClick={() => onOpen(row)}
                 >
-                  <td className="px-4 py-3 font-medium tabular-nums">{row.number}</td>
-                  <td className="px-4 py-3">{clients.find((c) => c.id === row.client_id)?.company_name ?? "—"}</td>
-                  <td className="px-4 py-3">
+                  <td className="px-4 py-3 font-medium tabular-nums max-md:order-1 max-md:px-1 max-md:py-0">{row.number}</td>
+                  <td className="px-4 py-3 max-md:order-4 max-md:px-1 max-md:py-0 max-md:text-xs max-md:text-muted-foreground">{clients.find((c) => c.id === row.client_id)?.company_name ?? "—"}</td>
+                  <td className="px-4 py-3 max-md:order-3 max-md:col-span-2 max-md:px-1 max-md:py-0">
                     <p className="font-medium">{row.title}</p>
                     {row.description ? <p className="text-xs text-muted-foreground">{row.description}</p> : null}
                   </td>
-                  <td className="px-4 py-3 text-muted-foreground">
+                  <td className="px-4 py-3 text-muted-foreground max-md:order-5 max-md:px-1 max-md:py-0 max-md:text-xs">
                     {projects.find((p) => p.id === row.project_id)?.name ?? t("billing.noProject")}
                   </td>
-                  <td className="px-4 py-3 tabular-nums text-muted-foreground">{formatDate(row.issued_on, locale)}</td>
-                  <td className="px-4 py-3 text-right font-medium tabular-nums">{money(row.amount, locale)}</td>
-                  <td className="px-4 py-3">
+                  <td className="px-4 py-3 tabular-nums text-muted-foreground max-md:order-6 max-md:px-1 max-md:py-0 max-md:text-xs">{formatDate(row.issued_on, locale)}</td>
+                  <td className="px-4 py-3 text-right font-medium tabular-nums max-md:order-2 max-md:px-1 max-md:py-0">{money(row.amount, locale)}</td>
+                  <td className="px-4 py-3 max-md:order-7 max-md:px-1 max-md:py-0">
                     <StatusBadge value={row.status} />
                   </td>
-                  <td className="px-4 py-3 text-right" onClick={(e) => e.stopPropagation()}>
-                    <div className="flex justify-end gap-2">
+                  <td className="px-4 py-3 text-right max-md:order-8 max-md:col-span-2 max-md:px-1 max-md:pb-0 max-md:pt-2" onClick={(e) => e.stopPropagation()}>
+                    <div className="flex flex-wrap justify-end gap-2">
                       {kind === "quote" && onConvert && row.status === "converted" ? (
                         <span className="self-center text-xs text-muted-foreground">{t("billing.converted")}</span>
                       ) : null}

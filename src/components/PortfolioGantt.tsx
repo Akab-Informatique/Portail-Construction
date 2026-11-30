@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { ArrowUpRight, ChevronDown } from "lucide-react";
 import { formatDate, todayISO } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
+import { dayCount } from "@/lib/schedule-days";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { StatusBadge } from "@/components/StatusBadge";
@@ -69,7 +70,66 @@ export function PortfolioGantt({ projects, clients = [], tasks = [] }: { project
     <Card className="gap-3 overflow-hidden p-4">
       <p className="text-sm font-medium">{t("dash.gantt")}</p>
 
-      <div className="overflow-x-auto">
+      {/* Phone: one card per project (the wide timeline below is for larger screens only). */}
+      <ul className="space-y-2 md:hidden">
+        {rows.map(({ project, start, end, percent, done, total, basis }) => {
+          const c = projectColor(project);
+          const duration = dayCount(start, end) ?? 1;
+          const late = end < today && project.status !== "completed";
+          const daysLeft = daysBetween(today, end);
+          const open = openId === project.id;
+          const client = clients.find((x) => x.id === project.client_id);
+          const note = late ? t("gantt.overdue", { n: -daysLeft }) : project.status === "completed" ? "" : daysLeft >= 0 && start <= today ? t("gantt.timeLeft", { n: daysLeft }) : t("gantt.starts", { n: daysBetween(today, start) });
+          return (
+            <li key={project.id} className="overflow-hidden rounded-lg border bg-card/60" style={{ boxShadow: `inset 3px 0 0 ${c}` }}>
+              <button type="button" onClick={() => setOpenId(open ? null : project.id)} aria-expanded={open} className="block w-full px-3 py-3 text-left">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="line-clamp-2 text-sm font-semibold leading-tight">{project.name}</p>
+                    <p className="mt-0.5 truncate text-[11px] text-muted-foreground">{client?.company_name ?? project.project_number}</p>
+                  </div>
+                  <div className="shrink-0 text-right">
+                    <p className="font-display text-xl leading-none" style={{ color: c }}>
+                      {percent}%
+                    </p>
+                    <ChevronDown className={cn("ml-auto mt-1 size-3.5 text-muted-foreground transition-transform", open && "rotate-180")} />
+                  </div>
+                </div>
+                <div className="mt-2.5 h-2 overflow-hidden rounded-full" style={{ background: `color-mix(in srgb, ${c} 22%, transparent)` }}>
+                  <div className="h-full rounded-full" style={{ width: `${percent}%`, background: c }} />
+                </div>
+                <p className="mt-2 text-[11px] tabular-nums text-muted-foreground">
+                  {formatDate(start, locale)} → {formatDate(end, locale)} · {t("gantt.duration", { n: duration })}
+                </p>
+                {note ? <p className={cn("mt-0.5 text-[11px]", late ? "font-semibold text-destructive" : "text-muted-foreground")}>{note}</p> : null}
+              </button>
+              {open ? (
+                <div className="grid grid-cols-2 gap-x-4 gap-y-3 border-t px-3 py-3">
+                  <Detail label={t("gantt.number")} value={project.project_number} />
+                  <Detail label={t("gantt.phase")} value={project.phase ? project.phase.replace(/_/g, " ") : "—"} capitalize />
+                  <Detail label={t("gantt.achievement")} value={`${percent}%`} sub={basis === "tasks" ? t("gantt.basisTasks", { done, total }) : basis === "status" ? t("gantt.basisStatus") : t("gantt.basisSchedule")} />
+                  <div>
+                    <p className="text-[11px] uppercase tracking-[0.1em] text-muted-foreground">{t("project.status")}</p>
+                    <div className="mt-1">
+                      <StatusBadge value={project.status} />
+                    </div>
+                  </div>
+                  <div className="col-span-2">
+                    <Button asChild size="sm" className="w-full">
+                      <Link to={`/projects/${project.id}`}>
+                        {t("gantt.open")}
+                        <ArrowUpRight className="size-4" />
+                      </Link>
+                    </Button>
+                  </div>
+                </div>
+              ) : null}
+            </li>
+          );
+        })}
+      </ul>
+
+      <div className="hidden overflow-x-auto md:block">
         <div style={{ minWidth: 760 }}>
           {/* header */}
           <div className="grid items-end border-b pb-1.5" style={{ gridTemplateColumns: `${LABEL_W}px minmax(0,1fr) 92px` }}>
@@ -89,7 +149,7 @@ export function PortfolioGantt({ projects, clients = [], tasks = [] }: { project
             const left = pct(start);
             const width = Math.max(pct(addDays(end, 1)) - left, 1.5);
             const elapsed = scheduleElapsed(start, end, today);
-            const duration = daysBetween(start, end) + 1;
+            const duration = dayCount(start, end) ?? 1;
             const late = end < today && project.status !== "completed";
             const daysLeft = daysBetween(today, end);
             const open = openId === project.id;

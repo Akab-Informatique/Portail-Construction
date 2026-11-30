@@ -76,6 +76,7 @@ ALTER TABLE projects ADD COLUMN IF NOT EXISTS require_geofence INTEGER;
 UPDATE projects SET require_geofence = 0 WHERE require_geofence IS NULL;
 ALTER TABLE projects ADD COLUMN IF NOT EXISTS color TEXT;
 ALTER TABLE projects ADD COLUMN IF NOT EXISTS published INTEGER NOT NULL DEFAULT 1;
+CREATE TABLE IF NOT EXISTS billing_files (id SERIAL PRIMARY KEY, kind TEXT NOT NULL, client_id INTEGER NOT NULL, project_id INTEGER, parent_id INTEGER, request_id INTEGER, number TEXT NOT NULL DEFAULT '', title TEXT NOT NULL DEFAULT '', description TEXT, subtotal REAL, tax_gst REAL, tax_qst REAL, amount REAL NOT NULL DEFAULT 0, issued_on TEXT, due_on TEXT, status TEXT NOT NULL DEFAULT 'sent', published INTEGER NOT NULL DEFAULT 0, file_name TEXT, file_type TEXT, file_size INTEGER, ai_status TEXT NOT NULL DEFAULT 'manual', ai_notes TEXT, uploaded_by INTEGER, accepted_by TEXT, accepted_at TEXT, signature TEXT, staff_seen INTEGER NOT NULL DEFAULT 1, created_at TIMESTAMP DEFAULT NOW() NOT NULL);
 ALTER TABLE billing_files ADD COLUMN IF NOT EXISTS accepted_ip TEXT;
 ALTER TABLE project_members ADD COLUMN IF NOT EXISTS hidden INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE billing_files ADD COLUMN IF NOT EXISTS sign_fields TEXT;
@@ -100,6 +101,7 @@ CREATE TABLE IF NOT EXISTS billing_files (id SERIAL PRIMARY KEY, kind TEXT NOT N
 ALTER TABLE billing_files ADD COLUMN IF NOT EXISTS is_final INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE billing_files ADD COLUMN IF NOT EXISTS is_addon INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE billing_files ADD COLUMN IF NOT EXISTS time_material INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE billing_files ADD COLUMN IF NOT EXISTS paid_on TEXT;
 CREATE INDEX IF NOT EXISTS billing_files_client_idx ON billing_files (client_id);
 CREATE INDEX IF NOT EXISTS billing_files_parent_idx ON billing_files (parent_id);
 CREATE TABLE IF NOT EXISTS billing_file_blobs (id SERIAL PRIMARY KEY, file_id INTEGER NOT NULL, data TEXT NOT NULL, created_at TIMESTAMP DEFAULT NOW() NOT NULL);

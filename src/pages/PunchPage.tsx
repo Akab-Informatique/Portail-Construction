@@ -501,7 +501,7 @@ function PunchOverview({
         </p>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label={t("punch.stat.hours")} value={formatDuration(totalMinutes)} hint={t("punch.stat.shifts") + ` · ${closed.length}`} />
         <StatCard label={t("punch.stat.open")} value={String(openEntries.length)} hint={t("punch.stat.people") + ` · ${peopleCount}`} />
         <StatCard label={t("punch.stat.avg")} value={formatDuration(avg)} hint={t("punch.stat.projects") + ` · ${projectCount}`} />

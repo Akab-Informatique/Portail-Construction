@@ -22,6 +22,8 @@ type Item = {
   fileId: number;
   requestId?: number;
   seenFileId?: number;
+  /** The project the quote belongs to: a client opens it from that project's billing tab. */
+  projectId?: number | null;
 };
 
 /**
@@ -94,6 +96,7 @@ export function ChangeNotifications() {
           when: f.created_at ? String(f.created_at) : "",
           amount: f.amount,
           fileId: rootOf(f),
+          projectId: f.project_id ?? null,
         });
       }
     } else {
@@ -138,8 +141,9 @@ export function ChangeNotifications() {
 
   function go(item: Item) {
     setOpen(false);
-    // Client billing pages were removed; clients land on their dashboard.
-    navigate(isClient ? "/" : `/finance/billing?file=${item.fileId}`);
+    // A client opens the quote right in its project's billing tab; staff go to Billing management.
+    if (isClient) navigate(item.projectId ? `/projects/${item.projectId}/project_billing?file=${item.fileId}` : "/billing");
+    else navigate(`/finance/billing?file=${item.fileId}`);
   }
 
   async function markAll() {

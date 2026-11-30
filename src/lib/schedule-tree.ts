@@ -14,10 +14,29 @@ export type BreakdownRow = {
   weekStart: number | null;
   weekEnd: number | null;
   durationWeeks: number | null;
+  /** Working days (Monday to Friday) from the first to the last date, both included. */
+  durationDays: number | null;
   progress: number;
 };
 
 const DAY = 86400000;
+
+/** Working days (Mon–Fri) between two yyyy-mm-dd dates, both included. Null when either is missing. */
+export function businessDays(startIso: string | null, endIso: string | null): number | null {
+  const a = startIso ?? endIso;
+  const b = endIso ?? startIso;
+  if (!a || !b) return null;
+  const from = a <= b ? a : b;
+  const to = a <= b ? b : a;
+  const cur = new Date(`${from}T00:00:00`);
+  const last = new Date(`${to}T00:00:00`);
+  let count = 0;
+  for (; cur <= last; cur.setDate(cur.getDate() + 1)) {
+    const dow = cur.getDay();
+    if (dow !== 0 && dow !== 6) count++;
+  }
+  return count;
+}
 
 /**
  * Any way a date was typed or imported (2026-10-05, 2026-10-05T00:00:00Z, 26-10-05, 2026/10/05, 05/10/2026) as yyyy-mm-dd,
@@ -92,7 +111,7 @@ export function buildBreakdown(rawTasks: Task[], check: Record<number, { done: n
     let ws = week(start ?? end);
     let we = week(end ?? start);
     if (ws !== null && we !== null && we < ws) [ws, we] = [we, ws];
-    out.push({ n: n++, task, kind, depth, start, end, weekStart: ws, weekEnd: we, durationWeeks: ws !== null && we !== null ? we - ws + 1 : null, progress });
+    out.push({ n: n++, task, kind, depth, start, end, weekStart: ws, weekEnd: we, durationWeeks: ws !== null && we !== null ? we - ws + 1 : null, durationDays: businessDays(start, end), progress });
   };
 
   for (const phase of topLevel) {
@@ -123,8 +142,11 @@ export function periodLabel(row: Pick<BreakdownRow, "weekStart" | "weekEnd">, fr
   return fr ? `Sem. ${row.weekStart} à ${row.weekEnd}` : `Wk ${row.weekStart}–${row.weekEnd}`;
 }
 
-export function durationLabel(row: Pick<BreakdownRow, "durationWeeks">, fr: boolean) {
-  return row.durationWeeks === null ? "" : fr ? `${row.durationWeeks} sem.` : `${row.durationWeeks} wk`;
+/** Duration in real working days (not weeks), e.g. "1 jour", "12 jours". */
+export function durationLabel(row: Pick<BreakdownRow, "durationDays">, fr: boolean) {
+  const d = row.durationDays;
+  if (d === null) return "";
+  return fr ? `${d} ${d > 1 ? "jours" : "jour"}` : `${d} ${d === 1 ? "day" : "days"}`;
 }
 
 /**
@@ -139,11 +161,14 @@ export function scheduleSpan(rows: BreakdownRow[]) {
   if (!firstWeeks.length || !lastWeeks.length) return null;
   const weekStart = Math.min(...firstWeeks);
   const weekEnd = Math.max(...lastWeeks);
+  const start = starts.length ? starts.reduce((m, d) => (d < m ? d : m)) : null;
+  const end = ends.length ? ends.reduce((m, d) => (d > m ? d : m)) : null;
   return {
-    start: starts.length ? starts.reduce((m, d) => (d < m ? d : m)) : null,
-    end: ends.length ? ends.reduce((m, d) => (d > m ? d : m)) : null,
+    start,
+    end,
     weekStart,
     weekEnd,
     durationWeeks: weekEnd - weekStart + 1,
+    durationDays: businessDays(start, end),
   };
 }

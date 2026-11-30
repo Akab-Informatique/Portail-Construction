@@ -220,8 +220,8 @@ export function FinanceBillingPage() {
     const muted = isVoid ? "text-muted-foreground" : "";
 
     return (
-      <tr key={file.id} className={isVersion ? "bg-muted/20" : "hover:bg-muted/30"}>
-        <td className={`whitespace-nowrap py-3 pr-3 font-medium tabular-nums ${muted}`} style={{ paddingLeft: 12 + level * 22 }}>
+      <tr key={file.id} className={`max-md:grid max-md:grid-cols-2 max-md:items-center max-md:gap-x-3 max-md:gap-y-1 max-md:px-2 max-md:py-3 ${isVersion ? "bg-muted/20" : "hover:bg-muted/30"}`}>
+        <td className={`whitespace-nowrap py-3 pr-3 font-medium tabular-nums max-md:order-1 max-md:py-0 ${muted}`} style={{ paddingLeft: 12 + level * 22 }}>
           {hasChildren ? (
             <button
               type="button"
@@ -244,7 +244,7 @@ export function FinanceBillingPage() {
           </span>
           {unseen ? <span className="ml-2 inline-block size-2 rounded-full bg-primary align-middle" title={t("billing.new")} /> : null}
         </td>
-        <td className={`px-3 py-3 ${muted}`}>
+        <td className={`px-3 py-3 max-md:order-3 max-md:col-span-2 max-md:px-1 max-md:py-0 ${muted}`}>
           <p className="font-medium">{file.title || "—"}</p>
           <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
             {isQuote && !isAddon && current && chain.length > 1 && file.id === current.id ? (
@@ -265,21 +265,21 @@ export function FinanceBillingPage() {
             ) : null}
           </p>
         </td>
-        <td className="px-3 py-3 text-muted-foreground">{clientName.get(file.client_id) ?? "—"}</td>
-        <td className="px-3 py-3 text-muted-foreground">{file.project_id ? projectName.get(file.project_id) ?? "—" : "—"}</td>
-        <td className="px-3 py-3 tabular-nums text-muted-foreground">{formatDate(file.issued_on, locale)}</td>
-        <td className="px-3 py-3 tabular-nums text-muted-foreground">{file.kind === "invoice" ? formatDate(file.due_on, locale) : "—"}</td>
-        <td className={`px-3 py-3 text-right font-medium tabular-nums ${muted}`}>
+        <td className="px-3 py-3 text-muted-foreground max-md:order-4 max-md:px-1 max-md:py-0 max-md:text-xs">{clientName.get(file.client_id) ?? "—"}</td>
+        <td className="px-3 py-3 text-muted-foreground max-md:order-5 max-md:px-1 max-md:py-0 max-md:text-xs">{file.project_id ? projectName.get(file.project_id) ?? "—" : "—"}</td>
+        <td data-label={t("billing.issued")} className="px-3 py-3 tabular-nums text-muted-foreground max-md:order-6 max-md:px-1 max-md:py-0 max-md:text-xs max-md:before:mr-1.5 max-md:before:text-[10px] max-md:before:uppercase max-md:before:content-[attr(data-label)]">{formatDate(file.issued_on, locale)}</td>
+        <td data-label={t("billing.due")} className="px-3 py-3 tabular-nums text-muted-foreground max-md:order-7 max-md:px-1 max-md:py-0 max-md:text-xs max-md:before:mr-1.5 max-md:before:text-[10px] max-md:before:uppercase max-md:before:content-[attr(data-label)]">{file.kind === "invoice" ? formatDate(file.due_on, locale) : "—"}</td>
+        <td className={`px-3 py-3 text-right font-medium tabular-nums max-md:order-2 max-md:px-1 max-md:py-0 ${muted}`}>
           <span className={isVoid ? "line-through" : ""}>
             {isAddon ? "+ " : ""}
             {file.time_material === 1 && !file.amount ? t("billing.tm.short") : money(file.amount, locale)}
           </span>
         </td>
-        <td className="px-3 py-3">
+        <td className="px-3 py-3 max-md:order-8 max-md:px-1 max-md:py-0">
           <StatusPill file={file} mode="staff" status={status} />
         </td>
-        <td className="px-3 py-3">
-          <div className="ml-auto flex max-w-[19rem] flex-wrap justify-end gap-1.5">
+        <td className="px-3 py-3 max-md:order-9 max-md:col-span-2 max-md:px-1 max-md:pb-0 max-md:pt-2">
+          <div className="ml-auto flex max-w-[19rem] flex-wrap justify-end gap-1.5 max-md:max-w-none">
             {isQuote && !isVersion && canManage ? (
               <Button size="sm" variant={open.length > 0 ? "default" : "outline"} onClick={() => openAnnex(file, finalExists)}>
                 <FileUp className="size-3.5" />
@@ -342,8 +342,8 @@ export function FinanceBillingPage() {
     }
     return (
       <div className="overflow-x-auto rounded-xl border bg-card">
-        <table className="w-full text-sm">
-          <thead className="border-b bg-muted/40 text-left text-[11px] uppercase tracking-wider text-muted-foreground">
+        <table className="w-full text-sm max-md:block">
+          <thead className="border-b bg-muted/40 text-left text-[11px] uppercase tracking-wider text-muted-foreground max-md:hidden">
             <tr>
               <th className="px-3 py-3 font-medium">{t("billing.number")}</th>
               <th className="px-3 py-3 font-medium">{t("billing.docTitle")}</th>
@@ -356,7 +356,7 @@ export function FinanceBillingPage() {
               <th className="px-3 py-3" />
             </tr>
           </thead>
-          <tbody className="divide-y">
+          <tbody className="divide-y max-md:block">
             {rows.flatMap((row) =>
               kind === "quote"
                 ? quoteRows(row, files, collapsed).map((tr) => renderRow(tr.file, tr.level, tr.hasChildren))
@@ -389,7 +389,7 @@ export function FinanceBillingPage() {
         }
       />
 
-      <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="mb-4 grid grid-cols-2 gap-3 sm:mb-6 sm:gap-4 xl:grid-cols-4">
         <Summary
           label={t("billing.stat.invoiced")}
           value={money(invoicedTotal, locale)}
@@ -511,9 +511,9 @@ function Summary({
 }) {
   const { t } = useI18n();
   return (
-    <Card className="gap-1 p-4">
+    <Card className="gap-1 p-3 sm:p-4">
       <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">{label}</p>
-      <p className={`font-display text-2xl font-semibold tabular-nums tracking-tight ${tone === "alert" ? "text-rose-600 dark:text-rose-400" : ""}`}>{value}</p>
+      <p className={`font-display text-xl sm:text-2xl font-semibold tabular-nums tracking-tight ${tone === "alert" ? "text-rose-600 dark:text-rose-400" : ""}`}>{value}</p>
       <div className="mt-1 flex items-end justify-between gap-3">
         <p className="text-xs text-muted-foreground">{hint}</p>
         <p className="shrink-0 whitespace-nowrap text-right text-xs font-medium text-muted-foreground">{t("billing.stat.projects", { n: projects })}</p>
@@ -539,6 +539,7 @@ function EditDialog({ file, onClose, onSaved }: { file: BillingFile | null; onCl
       title: file.title ?? "",
       issued_on: file.issued_on ?? "",
       due_on: file.due_on ?? "",
+      paid_on: file.paid_on ?? "",
       subtotal: file.subtotal === null ? "" : String(file.subtotal),
       tax_gst: file.tax_gst === null ? "" : String(file.tax_gst),
       tax_qst: file.tax_qst === null ? "" : String(file.tax_qst),
@@ -578,6 +579,7 @@ function EditDialog({ file, onClose, onSaved }: { file: BillingFile | null; onCl
           issued_on: form.issued_on || null,
           due_on: form.due_on || null,
           status: form.status || file.status,
+          paid_on: form.paid_on || null,
           project_id: file.project_id,
         },
         publish,
@@ -636,6 +638,13 @@ function EditDialog({ file, onClose, onSaved }: { file: BillingFile | null; onCl
               </SelectContent>
             </Select>
           </div>
+          {file.kind === "invoice" && (form.status ?? file.status) === "paid" ? (
+            <div className="space-y-1.5 sm:col-span-2">
+              <Label>{t("billing.paidDate")}</Label>
+              <Input type="date" value={form.paid_on ?? ""} onChange={set("paid_on")} />
+              <p className="text-xs text-muted-foreground">{t("billing.paidDateHint")}</p>
+            </div>
+          ) : null}
         </div>
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={publish} onChange={(e) => setPublish(e.target.checked)} />

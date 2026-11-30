@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { formatDate, formatMonth, todayISO } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
@@ -99,6 +99,8 @@ export function PortfolioCalendar({
     return new Date(d.getFullYear(), d.getMonth(), 1);
   });
   const [selected, setSelected] = useState(todayISO());
+  /** Phone only: the list of every project's color is folded away until asked for. */
+  const [legendOpen, setLegendOpen] = useState(false);
 
   const year = cursor.getFullYear();
   const month = cursor.getMonth();
@@ -117,6 +119,11 @@ export function PortfolioCalendar({
   const dayItems = marks.filter((item) => item.date === selected);
   const upcoming = marks.filter((item) => item.date >= today).slice(0, 8);
   const legend = projects.filter((p) => p.start_date || p.end_date);
+  const activeOnDay = legend.filter((p) => {
+    const a = p.start_date || p.end_date!;
+    const b = p.end_date || p.start_date!;
+    return (a <= b ? a : b) <= selected && selected <= (a <= b ? b : a);
+  });
 
   return (
     <div>
@@ -146,8 +153,14 @@ export function PortfolioCalendar({
         </div>
       </div>
 
+      {legend.length > 1 ? (
+        <button type="button" aria-expanded={legendOpen} onClick={() => setLegendOpen((v) => !v)} className="mb-3 flex items-center gap-1.5 text-xs font-medium text-muted-foreground sm:hidden">
+          <ChevronDown className={cn("size-3.5 transition-transform", legendOpen && "rotate-180")} />
+          {t("nav.projects")} ({legend.length})
+        </button>
+      ) : null}
       {legend.length > 0 ? (
-        <div className="mb-3 flex flex-wrap gap-x-4 gap-y-1.5">
+        <div className={cn("mb-3 flex-wrap gap-x-4 gap-y-1.5 sm:flex", legendOpen ? "flex" : "hidden")}>
           {legend.map((p) => (
             <Link key={p.id} to={`/projects/${p.id}`} className="flex items-center gap-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground">
               <span className="size-2.5 rounded-full shadow-[0_0_0_2px_rgba(255,255,255,0.5)]" style={{ background: projectColor(p) }} />
@@ -182,16 +195,24 @@ export function PortfolioCalendar({
                           key={key}
                           type="button"
                           onClick={() => setSelected(key)}
-                          style={{ minHeight: BAR_TOP + lanes * LANE + 40 }}
+                          style={{ "--cell-h": `${BAR_TOP + lanes * LANE + 40}px`, "--lane-gap": `${lanes * LANE + 2}px` } as React.CSSProperties}
                           className={cn(
-                            "frx-cell flex flex-col items-stretch justify-start rounded-md border p-1 text-left transition-all",
+                            "frx-cell flex min-h-[52px] flex-col items-stretch justify-start rounded-md border p-0.5 text-left transition-all sm:min-h-[var(--cell-h)] sm:p-1",
                             isSel ? "border-primary bg-primary/10 shadow-[0_6px_18px_-8px_var(--primary)]" : "hover:-translate-y-px",
                             isToday && !isSel && "border-primary/50",
                             !inMonth && "opacity-45",
                           )}
                         >
                           <div className={cn("text-[11px] tabular-nums", isToday ? "font-bold text-primary" : "text-muted-foreground")}>{Number(key.slice(8))}</div>
-                          <div style={{ marginTop: lanes * LANE + 2 }}>
+                          {/* Phone: colored dots (projects running that day, then the day's events) instead of bars and labels. */}
+                          <div className="mt-1 flex flex-wrap items-center justify-center gap-0.5 sm:hidden">
+                            {[...segments.filter((s) => s.s <= days.indexOf(key) && s.e >= days.indexOf(key)).map((s) => ({ id: `p${s.project.id}`, color: projectColor(s.project) })), ...dayMarks.map((e) => ({ id: e.id, color: e.color }))]
+                              .slice(0, 4)
+                              .map((d) => (
+                                <span key={d.id} className="size-1.5 rounded-full" style={{ background: d.color }} />
+                              ))}
+                          </div>
+                          <div className="hidden sm:mt-[var(--lane-gap)] sm:block">
                             {dayMarks.slice(0, 2).map((e) => (
                               <div
                                 key={e.id}
@@ -208,7 +229,7 @@ export function PortfolioCalendar({
                     })}
                   </div>
                   {segments.length > 0 ? (
-                    <div className="pointer-events-none absolute inset-x-0 grid grid-cols-7 gap-x-1" style={{ top: BAR_TOP, gridAutoRows: `${LANE - 3}px`, rowGap: 3 }}>
+                    <div className="pointer-events-none absolute inset-x-0 hidden grid-cols-7 gap-x-1 sm:grid" style={{ top: BAR_TOP, gridAutoRows: `${LANE - 3}px`, rowGap: 3 }}>
                       {segments.map((seg) => {
                         const c = projectColor(seg.project);
                         return (
@@ -243,6 +264,20 @@ export function PortfolioCalendar({
         <div className="space-y-4">
           <Card className="gap-2 p-4">
             <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">{formatDate(selected, locale)}</p>
+            {/* Phone: the projects running on that day (the bars are not drawn on a small screen). */}
+            {activeOnDay.length > 0 ? (
+              <ul className="space-y-1.5 border-b pb-2 sm:hidden">
+                {activeOnDay.slice(0, 5).map((p) => (
+                  <li key={p.id}>
+                    <Link to={`/projects/${p.id}`} className="flex items-center gap-2 text-sm">
+                      <span className="size-2.5 shrink-0 rounded-full" style={{ background: projectColor(p) }} />
+                      <span className="min-w-0 truncate">{p.name}</span>
+                    </Link>
+                  </li>
+                ))}
+                {activeOnDay.length > 5 ? <li className="text-xs text-muted-foreground">+{activeOnDay.length - 5}</li> : null}
+              </ul>
+            ) : null}
             {dayItems.length === 0 ? (
               <p className="text-sm text-muted-foreground">{t("project.cal.emptyDay")}</p>
             ) : (

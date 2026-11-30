@@ -1,11 +1,13 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { and, asc, desc, eq } from "drizzle-orm";
 import { Plus, Trash2 } from "lucide-react";
 import { db, schema } from "../../db";
 import { useAuth } from "@/lib/auth";
 import { useI18n } from "@/lib/i18n";
 import type { MessageKey } from "@/lib/i18n/en";
-import { formatDateTime } from "@/lib/format";
+import { formatDate, formatDateTime } from "@/lib/format";
+import { notifyProjectEvent, readEventPref, resetEventSwitch } from "@/lib/notify-events";
+import { NotifyToggle } from "@/components/project/NotifyToggle";
 import { PRIORITIES, TASK_STATUSES } from "@/lib/constants";
 import { projectColor } from "@/lib/project-colors";
 import { wouldCycle, type Dep } from "@/lib/schedule-forecast";
@@ -40,6 +42,7 @@ export function TaskDrawer({
   open,
   onClose,
   onChanged,
+  notifyClients = true,
 }: {
   project: Project;
   task: Task | null;
@@ -50,6 +53,8 @@ export function TaskDrawer({
   open: boolean;
   onClose: () => void;
   onChanged: () => void;
+  /** False for a draft schedule: clients do not see it, so nobody is told about it. */
+  notifyClients?: boolean;
 }) {
   const { t, locale } = useI18n();
   const { user } = useAuth();
@@ -62,6 +67,37 @@ export function TaskDrawer({
   const [depError, setDepError] = useState<string | null>(null);
   const [guard, setGuard] = useState<string | null>(null);
   const taskId = task?.id ?? 0;
+
+  // Edits made in a row are told once: the administrator's switch (off by default) decides, and the message comes 8 s after the last edit.
+  const pendingEdit = useRef<{ timer: ReturnType<typeof setTimeout>; title: string; end: string | null; status: string; fields: Set<string> } | null>(null);
+  function queueClientNotice(before: Task, values: Partial<Task>) {
+    if (!notifyClients || !readEventPref("task").on) return;
+    const prev = pendingEdit.current;
+    if (prev) clearTimeout(prev.timer);
+    const fields = prev?.fields ?? new Set<string>();
+    for (const k of Object.keys(values)) if (k !== "updated_on") fields.add(k);
+    const title = values.title ?? prev?.title ?? before.title;
+    const end = values.end_date !== undefined ? values.end_date : prev ? prev.end : before.end_date;
+    const status = values.status ?? prev?.status ?? before.status;
+    const timer = setTimeout(() => {
+      pendingEdit.current = null;
+      void notifyProjectEvent({
+        kind: "task",
+        projectId: project.id,
+        audience: "clients",
+        keepOn: true,
+        subject: `${t("nt.subject.taskUpdate")} · ${project.project_number} ${project.name}`,
+        text: `${title}${end ? ` (${formatDate(end, locale)})` : ""}\n${t(`status.${status}` as MessageKey)}\n\n${window.location.origin}/projects/${project.id}/tasks`,
+      }).catch(() => null);
+    }, 8000);
+    pendingEdit.current = { timer, title, end, status, fields };
+  }
+  useEffect(() => {
+    // Opening another task starts clean: the switch is off and nothing is waiting to be sent.
+    if (pendingEdit.current) clearTimeout(pendingEdit.current.timer);
+    pendingEdit.current = null;
+    resetEventSwitch("task");
+  }, [taskId]);
 
   const load = useCallback(async () => {
     if (!taskId) return;
@@ -119,6 +155,7 @@ export function TaskDrawer({
     }
     setGuard(null);
     await db.update(schema.project_tasks).set({ ...values, updated_on: todayISO() }).where(eq(schema.project_tasks.id, task.id));
+    queueClientNotice(task, values);
     onChanged();
   }
 
@@ -183,6 +220,7 @@ export function TaskDrawer({
         </SheetHeader>
 
         <div className="space-y-7 px-6 py-5">
+          {notifyClients && task.kind !== "break" ? <NotifyToggle kind="task" who="clients" /> : null}
           {guard ? (
             <div role="alert" className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-2.5 text-sm">
               {guard}

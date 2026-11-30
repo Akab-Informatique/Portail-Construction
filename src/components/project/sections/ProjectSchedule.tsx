@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { asc, eq } from "drizzle-orm";
 import { CalendarDays, CheckCircle2, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Bookmark, Circle, Copy, FileUp, GanttChartSquare, Pencil, TableProperties, ListChecks, Lock, MessageSquare, Paperclip, Plus, RefreshCw, Rows3, Search, Trash2, TrendingUp } from "lucide-react";
@@ -342,7 +342,7 @@ export function ProjectSchedule({ project, people }: SectionProps) {
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">{t("sch.schedulesLabel")}</h2>
             {!viewer && active ? (
-              <div className="ml-auto flex items-center gap-1">
+              <div className="flex w-full flex-wrap items-center gap-1 sm:ml-auto sm:w-auto">
                 <Button size="sm" variant="ghost" onClick={() => setNaming({ id: active.id, name: active.name, source: "blank", start: "", reset: true, status: active.status })}>
                   <Pencil className="size-4" />
                   {t("sch.scheduleRename")}
@@ -437,8 +437,8 @@ export function ProjectSchedule({ project, people }: SectionProps) {
             </button>
           ))}
         </div>
-        <div className={cn("flex flex-col items-end gap-2", viewer && "hidden")}>
-          <div className="flex items-center gap-2">
+        <div className={cn("flex w-full flex-col gap-2 sm:w-auto sm:items-end", viewer && "hidden")}>
+          <div className="flex flex-wrap items-center gap-2">
             {view === "calendar" ? (
               <Button variant="outline" onClick={() => setEventOpen(true)}>
                 <Plus className="size-4" />
@@ -487,7 +487,7 @@ export function ProjectSchedule({ project, people }: SectionProps) {
                 </Button>
               ))}
             </div>
-            <div className="relative w-64">
+            <div className="relative w-full sm:w-64">
               <Search className="pointer-events-none absolute top-2.5 left-3 size-4 text-muted-foreground" />
               <Input className="pl-9" value={query} placeholder={t("sch.search")} onChange={(e) => setQuery(e.target.value)} />
             </div>
@@ -605,7 +605,7 @@ export function ProjectSchedule({ project, people }: SectionProps) {
                                     tabIndex={isFolded ? -1 : 0}
                                     onClick={() => setDetailId(task.id)}
                                     onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && setDetailId(task.id)}
-                                    className={cn("frx-glass group flex cursor-pointer items-center gap-3 border border-[color:var(--glass-edge)] px-4 py-3 transition-all hover:-translate-y-0.5", flashId === task.id && "ring-2 ring-primary")}
+                                    className={cn("frx-glass group flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-2 border border-[color:var(--glass-edge)] px-3 py-3 transition-all hover:-translate-y-0.5 sm:flex-nowrap sm:gap-y-0 sm:px-4", flashId === task.id && "ring-2 ring-primary")}
                                     style={{ boxShadow: `var(--glass-shadow), inset 3px 0 0 ${done ? "transparent" : blockers.length ? "#ef4444" : color}` }}
                                   >
                                     <button
@@ -620,8 +620,9 @@ export function ProjectSchedule({ project, people }: SectionProps) {
                                     >
                                       {done ? <CheckCircle2 className="size-5" style={{ color }} /> : <Circle className="size-5 text-muted-foreground transition-colors group-hover:text-foreground" />}
                                     </button>
-                                    <div className="min-w-0 flex-1">
-                                      <p className={cn("truncate font-medium", done && "text-muted-foreground line-through")}>{task.title}</p>
+                                    {/* Phone: the title gets the full line next to the check; status and buttons wrap under it. */}
+                                    <div className="min-w-0 flex-[1_1_calc(100%-2.5rem)] sm:flex-1">
+                                      <p className={cn("break-words font-medium sm:truncate", done && "text-muted-foreground line-through")}>{task.title}</p>
                                       <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
                                         {task.start_date || task.end_date ? (
                                           <span className={cn("tabular-nums", late && "font-semibold text-destructive")}>
@@ -654,7 +655,7 @@ export function ProjectSchedule({ project, people }: SectionProps) {
                                         ) : null}
                                       </p>
                                     </div>
-                                    <span className={cn("size-2 shrink-0 rounded-full", PRIORITY_DOT[task.priority] ?? "bg-slate-400")} title={t(`sch.priority.${task.priority}` as MessageKey)} />
+                                    <span className={cn("ml-8 size-2 shrink-0 rounded-full sm:ml-0", PRIORITY_DOT[task.priority] ?? "bg-slate-400")} title={t(`sch.priority.${task.priority}` as MessageKey)} />
                                     {blockers.length || unlocksOf(task.id).length ? (
                                       <button
                                         type="button"
@@ -773,7 +774,7 @@ export function ProjectSchedule({ project, people }: SectionProps) {
       {view === "forecast" ? <ScheduleForecast project={project} tasks={tasks} deps={deps} check={checkCount} onOpen={setDetailId} /> : null}
 
       {view === "calendar" ? (
-        <Card className="p-5">
+        <Card className="p-3 sm:p-5">
           <PortfolioCalendar
             title={t("sch.calendar")}
             projects={[project]}
@@ -799,7 +800,7 @@ export function ProjectSchedule({ project, people }: SectionProps) {
         onNavigate={setDetailId}
       />
       {canBulk ? <BulkEditDialog open={bulkOpen} project={project} tasks={tasks} scheduleId={active?.id || null} onClose={() => setBulkOpen(false)} onSaved={() => void load()} /> : null}
-      {viewer ? null : <TaskDrawer project={project} task={openTask} people={people} phases={phases} allTasks={tasks} deps={deps} open={openTask !== null} onClose={() => setOpenId(null)} onChanged={() => void load()} />}
+      {viewer ? null : <TaskDrawer project={project} task={openTask} people={people} phases={phases} allTasks={tasks} deps={deps} open={openTask !== null} onClose={() => setOpenId(null)} onChanged={() => void load()} notifyClients={active?.status !== "draft"} />}
 
       <Dialog open={!!naming} onOpenChange={(o) => !o && setNaming(null)}>
         <DialogContent>
@@ -955,6 +956,15 @@ export function ProjectSchedule({ project, people }: SectionProps) {
 function TaskGantt({ tasks, color, checkCount, onOpen }: { tasks: Task[]; color: string; checkCount: Record<number, { done: number; total: number }>; onOpen: (id: number) => void }) {
   const { t, locale } = useI18n();
   const today = todayISO();
+  // Phone: a tighter timeline (4 px a day, narrower names) that opens on today, so more of it is seen without scrolling.
+  const phone = typeof window !== "undefined" && window.matchMedia("(max-width: 639px)").matches;
+  const scroller = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const box = scroller.current;
+    const mark = box?.querySelector("[data-today]");
+    if (!box || !mark || !phone) return;
+    box.scrollLeft += mark.getBoundingClientRect().left - box.getBoundingClientRect().left - 200;
+  }, [phone]);
   const rows = tasks.filter((x) => x.start_date || x.end_date).map((x) => {
     let s = (x.start_date || x.end_date)!;
     let e = (x.end_date || x.start_date)!;
@@ -968,16 +978,16 @@ function TaskGantt({ tasks, color, checkCount, onOpen }: { tasks: Task[]; color:
   const pct = (iso: string) => (days(min, iso) / span) * 100;
   // A long schedule is drawn wider and scrolls sideways, so the dates never crowd each other: 7 px a day, and a date label
   // only every few weeks when the weeks are narrow.
-  const PX_PER_DAY = 7;
-  const NAME_COL = 220;
+  const PX_PER_DAY = phone ? 4 : 7;
+  const NAME_COL = phone ? 132 : 220;
   const everyWeeks = Math.max(1, Math.ceil(96 / (7 * PX_PER_DAY)));
   const weeks: { label: string; left: number }[] = [];
   for (let d = min, i = 0; d <= max; d = addDays(d, 7), i += 1) if (i % everyWeeks === 0) weeks.push({ label: formatDate(d, locale), left: pct(d) });
   return (
     <Card className="gap-0 overflow-hidden p-0">
-      <div className="overflow-x-auto">
-        <div style={{ minWidth: Math.max(760, NAME_COL + span * PX_PER_DAY) }}>
-          <div className="grid grid-cols-[220px_minmax(0,1fr)] border-b bg-muted/40 text-[11px] text-muted-foreground">
+      <div ref={scroller} className="overflow-x-auto">
+        <div style={{ minWidth: Math.max(phone ? 420 : 760, NAME_COL + span * PX_PER_DAY) }}>
+          <div className="grid grid-cols-[132px_minmax(0,1fr)] sm:grid-cols-[220px_minmax(0,1fr)] border-b bg-muted/40 text-[11px] text-muted-foreground">
             <span className="sticky left-0 z-10 bg-muted px-4 py-2 font-semibold uppercase tracking-wider">{t("sch.tasks")}</span>
             <div className="relative h-8">
               {weeks.map((w) => (
@@ -994,12 +1004,12 @@ function TaskGantt({ tasks, color, checkCount, onOpen }: { tasks: Task[]; color:
             const left = pct(s);
             const width = Math.max(pct(addDays(e, 1)) - left, 1.5);
             return (
-              <button key={task.id} type="button" onClick={() => onOpen(task.id)} className="grid w-full grid-cols-[220px_minmax(0,1fr)] items-center border-b border-border/50 text-left transition-colors hover:bg-primary/5">
-                <span className={cn("sticky left-0 z-10 truncate bg-card px-4 py-3 text-sm", task.kind === "task" ? "font-medium" : "font-bold")} title={task.title}>
+              <button key={task.id} type="button" onClick={() => onOpen(task.id)} className="grid w-full grid-cols-[132px_minmax(0,1fr)] sm:grid-cols-[220px_minmax(0,1fr)] items-center border-b border-border/50 text-left transition-colors hover:bg-primary/5">
+                <span className={cn("sticky left-0 z-10 truncate bg-card px-3 py-3 text-xs sm:px-4 sm:text-sm", task.kind === "task" ? "font-medium" : "font-bold")} title={task.title}>
                   {task.title}
                 </span>
                 <span className="relative block h-12">
-                  <span className="absolute inset-y-0 w-px bg-primary/60" style={{ left: `${pct(today)}%` }} />
+                  <span data-today className="absolute inset-y-0 w-px bg-primary/60" style={{ left: `${pct(today)}%` }} />
                   <span
                     className="absolute top-2 flex h-6 items-center overflow-hidden rounded-full"
                     style={{ left: `${left}%`, width: `${width}%`, background: `color-mix(in srgb, ${color} 22%, transparent)`, boxShadow: `inset 0 0 0 1px color-mix(in srgb, ${color} 45%, transparent)` }}

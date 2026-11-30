@@ -235,7 +235,7 @@ export function TimesheetsPage() {
         </p>
       </div>
 
-      <div className="mb-6 grid gap-4 sm:grid-cols-3">
+      <div className="mb-4 grid grid-cols-2 gap-3 sm:mb-6 sm:grid-cols-3 sm:gap-4 [&>:last-child:nth-child(odd)]:col-span-2 sm:[&>:last-child:nth-child(odd)]:col-span-1">
         <Card className="gap-1 p-4">
           <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">{t("timesheet.total")}</p>
           <p className="font-display text-2xl font-semibold tabular-nums">{formatDuration(total)}</p>
@@ -262,7 +262,7 @@ export function TimesheetsPage() {
           description={t("timesheet.emptyDesc")}
         />
       ) : (
-        <div className="overflow-hidden rounded-xl border bg-card">
+        <div className="overflow-x-auto rounded-xl border bg-card">
           <table className="w-full min-w-[760px] text-sm">
             <thead className="border-b bg-muted/40 text-left text-[11px] uppercase tracking-wider text-muted-foreground">
               <tr>

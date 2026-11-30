@@ -19,8 +19,8 @@ type Res = { status: (code: number) => { json: (body: unknown) => unknown }; jso
 const CLIENT_EVENTS: Record<string, { fr: string; en: string; path: string }> = {
   note_comment: { fr: "Nouveau commentaire sur une note", en: "New comment on a note", path: "notes" },
   qrt: { fr: "Nouvelle question (QRT)", en: "New question (QRT)", path: "qrt" },
-  billing_request: { fr: "Nouvelle demande sur une facture ou une soumission", en: "New request on an invoice or quote", path: "billing" },
-  quote_change: { fr: "Nouvelle demande de modification de soumission", en: "New change request on a quote", path: "billing" },
+  billing_request: { fr: "Nouvelle demande sur une facture ou une soumission", en: "New request on an invoice or quote", path: "project_billing" },
+  quote_change: { fr: "Nouvelle demande de modification de soumission", en: "New change request on a quote", path: "project_billing" },
 };
 const CLIENT_SUMMARY_MAX = 300;
 /** A client account may send at most this many reports per window (in memory, per server process). */

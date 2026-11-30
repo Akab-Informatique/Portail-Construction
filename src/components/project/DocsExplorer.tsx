@@ -27,6 +27,7 @@ import { callSharePoint, type SpItem } from "@/lib/sharepoint";
 import { downloadBlob } from "@/lib/download";
 import { formatDate } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
+import { useAuth } from "@/lib/auth";
 import { FULL_CAPS, type DocCaps } from "@/lib/doc-rights";
 import type { SharePointSettings } from "@/lib/types";
 import { useSpTree, type Crumb, type SpRoot } from "@/components/project/useSpTree";
@@ -64,6 +65,8 @@ const kb = (n: number) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} M
  */
 export function DocsExplorer({ root, settings, color, rootLabel, caps }: { root: SpRoot; settings: SharePointSettings; color: string; rootLabel: string; caps?: (chain: string[]) => DocCaps }) {
   const { t, locale, tr } = useI18n();
+  const { user } = useAuth();
+  const isClientAccount = user?.user_type === "external" || user?.view_as === "client";
   const [params, setParams] = useSearchParams();
   const tree = useSpTree(root);
   const [trail, setTrail] = useState<Crumb[]>([]);
@@ -163,26 +166,19 @@ export function DocsExplorer({ root, settings, color, rootLabel, caps }: { root:
     } finally {
       setBusy(false);
       // With "Email clients" on, the clients who can see this folder are told about what was just added: no pop-up to answer.
-      if (added.length && notifyClients) void tellClients(added, currentId);
+      if (added.length && (isClientAccount || notifyClients)) void tellClients(added, currentId);
+      setNotifyClients(false);
     }
   }
 
-  /** The "Email clients" switch next to Upload: remembered, off until turned on, so nothing asks a question at each upload. */
-  const [notifyClients, setNotifyClients] = useState(() => {
-    try {
-      return localStorage.getItem("frx.docs.notifyClients") === "1";
-    } catch {
-      return false;
-    }
-  });
+  /**
+   * A client account: every upload tells the staff, automatically, with no switch (the server decides who).
+   * Staff: the "Email clients" switch next to Upload is a choice for the next upload only; it goes back to off after each one.
+   */
+  const [notifyClients, setNotifyClients] = useState(false);
   const [notifyNote, setNotifyNote] = useState<{ ok: boolean; text: string } | null>(null);
   function toggleNotify(on: boolean) {
     setNotifyClients(on);
-    try {
-      localStorage.setItem("frx.docs.notifyClients", on ? "1" : "0");
-    } catch {
-      /* storage unavailable */
-    }
   }
   async function tellClients(names: string[], folderId: string) {
     try {
@@ -385,14 +381,14 @@ export function DocsExplorer({ root, settings, color, rootLabel, caps }: { root:
 
   return (
     <div className="space-y-3">
-      <Card className="flex-row flex-wrap items-center gap-2 p-3">
+      <Card className="flex-row flex-wrap items-center gap-2 p-2 sm:p-3">
         {here.upload ? (
           <Button size="sm" onClick={() => fileInput.current?.click()} disabled={busy}>
             <Upload className="size-4" />
             {t("pdoc.upload")}
           </Button>
         ) : null}
-        {here.upload ? (
+        {here.upload && !isClientAccount ? (
           <label className="flex cursor-pointer items-center gap-2 rounded-md border px-2.5 py-1 text-xs font-medium" title={t("nu.toggleHint")}>
             <Switch checked={notifyClients} onCheckedChange={toggleNotify} aria-label={t("nu.toggle")} />
             <Mail className="size-3.5 text-muted-foreground" />
@@ -440,34 +436,34 @@ export function DocsExplorer({ root, settings, color, rootLabel, caps }: { root:
         ) : null}
         <Button size="sm" variant="outline" onClick={() => void openPreview()} disabled={busy || selectedFiles.length !== 1}>
           <Eye className="size-4" />
-          {t("pdoc.view")}
+          <span className="max-sm:sr-only">{t("pdoc.view")}</span>
         </Button>
         {here.download ? (
           <>
             <Button size="sm" variant="outline" onClick={() => void download()} disabled={needsSelection}>
               <Download className="size-4" />
-              {t("pdoc.download")}
+              <span className="max-sm:sr-only">{t("pdoc.download")}</span>
             </Button>
             <Button size="sm" variant="outline" onClick={() => void exportPdf()} disabled={needsSelection}>
               <FileOutput className="size-4" />
-              {t("pdoc.exportPdf")}
+              <span className="max-sm:sr-only">{t("pdoc.exportPdf")}</span>
             </Button>
             <Button size="sm" variant="outline" onClick={() => void print()} disabled={needsSelection}>
               <Printer className="size-4" />
-              {t("pdoc.print")}
+              <span className="max-sm:sr-only">{t("pdoc.print")}</span>
             </Button>
           </>
         ) : null}
         {here.modify ? (
           <Button size="sm" variant="outline" onClick={() => setDeleteOpen(true)} disabled={busy || selectedItems.length === 0} className="text-destructive hover:text-destructive">
             <Trash2 className="size-4" />
-            {t("pdoc.delete")}
+            <span className="max-sm:sr-only">{t("pdoc.delete")}</span>
           </Button>
         ) : null}
         <span className="mx-1 h-6 w-px bg-border" aria-hidden />
         <Button size="sm" variant="ghost" onClick={() => setSelected(all ? [] : ordered.map((i) => i.id))} disabled={ordered.length === 0}>
           <ChevronsUpDown className="size-4" />
-          {all ? t("pdoc.clear") : t("pdoc.selectAll")}
+          <span className="max-sm:sr-only">{all ? t("pdoc.clear") : t("pdoc.selectAll")}</span>
         </Button>
         <span className="text-xs tabular-nums text-muted-foreground">{t("pdoc.selected", { n: selectedItems.length })}</span>
         <span className="hidden text-[11px] text-muted-foreground xl:inline">{t("pdoc.selectHint")}</span>
