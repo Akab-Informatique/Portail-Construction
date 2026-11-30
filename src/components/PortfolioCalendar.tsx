@@ -61,7 +61,7 @@ type Segment = { project: Project; s: number; e: number; lane: number; startsHer
 /** One continuous bar per project per week, stacked in lanes so they never overlap. */
 function weekSegments(projects: Project[], days: string[]): { segments: Segment[]; lanes: number } {
   const first = days[0];
-  const last = days[6];
+  const last = days[days.length - 1];
   const raw: Omit<Segment, "lane">[] = [];
   for (const project of projects) {
     let a = project.start_date || project.end_date;
@@ -69,8 +69,10 @@ function weekSegments(projects: Project[], days: string[]): { segments: Segment[
     if (!a || !b) continue;
     if (b < a) [a, b] = [b, a];
     if (b < first || a > last) continue;
-    const s = a <= first ? 0 : days.indexOf(a);
-    const e = b >= last ? 6 : days.indexOf(b);
+    // With weekends left out, a date that falls on one lands on the nearest shown day.
+    const s = days.findIndex((d) => d >= a);
+    const e = days.length - 1 - [...days].reverse().findIndex((d) => d <= b);
+    if (s < 0 || e < s || e > days.length - 1) continue;
     raw.push({ project, s, e, startsHere: a >= first, endsHere: b <= last });
   }
   raw.sort((x, y) => x.s - y.s || y.e - x.e || x.project.id - y.project.id);
@@ -88,10 +90,13 @@ export function PortfolioCalendar({
   marks,
   projects = [],
   title,
+  weekdaysOnly = false,
 }: {
   marks: CalendarMark[];
   projects?: Project[];
   title?: string;
+  /** Monday to Friday only: no Saturday and Sunday columns; a task due on a weekend shows on the Friday before. */
+  weekdaysOnly?: boolean;
 }) {
   const { t, locale } = useI18n();
   const [cursor, setCursor] = useState(() => {
@@ -110,14 +115,27 @@ export function PortfolioCalendar({
   const weeks = useMemo(() => {
     const lead = new Date(year, month, 1).getDay();
     const count = Math.ceil((lead + new Date(year, month + 1, 0).getDate()) / 7);
-    return Array.from({ length: count }, (_, w) =>
-      Array.from({ length: 7 }, (_, d) => isoOf(new Date(year, month, 1 - lead + w * 7 + d))),
-    );
-  }, [year, month]);
+    return Array.from({ length: count }, (_, w) => {
+      const week = Array.from({ length: 7 }, (_, d) => isoOf(new Date(year, month, 1 - lead + w * 7 + d)));
+      return weekdaysOnly ? week.slice(1, 6) : week;
+    });
+  }, [year, month, weekdaysOnly]);
 
-  const chipMarks = useMemo(() => marks.filter((m) => m.kind !== "start" && m.kind !== "milestone"), [marks]);
-  const dayItems = marks.filter((item) => item.date === selected);
-  const upcoming = marks.filter((item) => item.date >= today).slice(0, 8);
+  const shownMarks = useMemo(() => {
+    if (!weekdaysOnly) return marks;
+    // A task due on a Saturday or Sunday is shown on the Friday before.
+    return marks.map((m) => {
+      if (m.kind !== "task") return m;
+      const d = new Date(`${m.date}T00:00:00`);
+      const dow = d.getDay();
+      if (dow !== 0 && dow !== 6) return m;
+      d.setDate(d.getDate() - (dow === 0 ? 2 : 1));
+      return { ...m, date: isoOf(d) };
+    });
+  }, [marks, weekdaysOnly]);
+  const chipMarks = useMemo(() => shownMarks.filter((m) => m.kind !== "start" && m.kind !== "milestone"), [shownMarks]);
+  const dayItems = shownMarks.filter((item) => item.date === selected);
+  const upcoming = shownMarks.filter((item) => item.date >= today).slice(0, 8);
   const legend = projects.filter((p) => p.start_date || p.end_date);
   const activeOnDay = legend.filter((p) => {
     const a = p.start_date || p.end_date!;
@@ -172,8 +190,8 @@ export function PortfolioCalendar({
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1.6fr)_minmax(240px,0.8fr)]">
         <div>
-          <div className="mb-1 grid grid-cols-7 gap-1 text-center text-[11px] font-medium text-muted-foreground">
-            {(["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const).map((d) => (
+          <div className={cn("mb-1 grid gap-1 text-center text-[11px] font-medium text-muted-foreground", weekdaysOnly ? "grid-cols-5" : "grid-cols-7")}>
+            {(weekdaysOnly ? (["Mon", "Tue", "Wed", "Thu", "Fri"] as const) : (["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const)).map((d) => (
               <div key={d} className="py-1">
                 {t(`cal.${d}`)}
               </div>
@@ -184,7 +202,7 @@ export function PortfolioCalendar({
               const { segments, lanes } = weekSegments(projects, days);
               return (
                 <div key={days[0]} className="relative">
-                  <div className="grid grid-cols-7 gap-1">
+                  <div className={cn("grid gap-1", weekdaysOnly ? "grid-cols-5" : "grid-cols-7")}>
                     {days.map((key) => {
                       const dayMarks = chipMarks.filter((item) => item.date === key);
                       const inMonth = Number(key.slice(5, 7)) - 1 === month;
@@ -229,7 +247,7 @@ export function PortfolioCalendar({
                     })}
                   </div>
                   {segments.length > 0 ? (
-                    <div className="pointer-events-none absolute inset-x-0 hidden grid-cols-7 gap-x-1 sm:grid" style={{ top: BAR_TOP, gridAutoRows: `${LANE - 3}px`, rowGap: 3 }}>
+                    <div className={cn("pointer-events-none absolute inset-x-0 hidden gap-x-1 sm:grid", weekdaysOnly ? "grid-cols-5" : "grid-cols-7")} style={{ top: BAR_TOP, gridAutoRows: `${LANE - 3}px`, rowGap: 3 }}>
                       {segments.map((seg) => {
                         const c = projectColor(seg.project);
                         return (

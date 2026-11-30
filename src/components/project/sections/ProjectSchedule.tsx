@@ -777,6 +777,7 @@ export function ProjectSchedule({ project, people }: SectionProps) {
         <Card className="p-3 sm:p-5">
           <PortfolioCalendar
             title={t("sch.calendar")}
+            weekdaysOnly
             projects={[project]}
             marks={marksFromPortfolio([project], events, tasks.map((x) => ({ id: x.id, end_date: x.end_date, title: x.title, project_id: x.project_id })), [], [])}
           />
