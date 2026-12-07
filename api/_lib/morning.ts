@@ -1,5 +1,5 @@
 import nodemailer from "nodemailer";
-import { hasDatabase, readStoredSetting, serverQuery } from "../db.ts";
+import { hasDatabase, markTestMail, readStoredSetting, routeTestMail, serverQuery } from "../db.ts";
 import { aiConfig } from "../billing-files.ts";
 import { writeSummary } from "./billing-ai.ts";
 import { mergeSmtp, type Smtp } from "./smtp.ts";
@@ -194,7 +194,12 @@ export async function buildMorning(person: Person, prefs: { o365_calendar: numbe
   return { subject: L.subject(dateLabel), html, text };
 }
 
-export async function sendMail(to: string, mail: { subject: string; html: string; text: string }) {
+export async function sendMail(toRaw: string, mailRaw: { subject: string; html: string; text: string }) {
+  // A test account has no mailbox: its mail goes to the staff member who owns it, marked as a test.
+  const route = (await routeTestMail([toRaw]))[0] ?? { to: toRaw, test: null };
+  const to = route.to;
+  const marked = route.test ? markTestMail(route.test, mailRaw.subject, mailRaw.text) : null;
+  const mail = marked ? { subject: marked.subject, text: marked.text, html: `<p style="font:12px Arial;color:#8a6d00">[TEST] ${route.test}</p>${mailRaw.html}` } : mailRaw;
   let stored: Smtp | undefined;
   try {
     const raw = await readStoredSetting("smtp");

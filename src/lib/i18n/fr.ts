@@ -2164,7 +2164,7 @@ export const fr: Record<MessageKey, string> = {
   "tca.title": "Comptes clients de test",
   "tca.hint": "Des accès client pour cette personne, un par entreprise, afin de vérifier ce que voit un client avant d’inviter de vraies personnes ou de déboguer un client. Jamais affichés aux clients.",
   "tca.toggle": "Comptes de test comme client",
-  "tca.toggleHint": "Un compte par entreprise, chacun avec son identifiant et son mot de passe. Il ne voit que cette entreprise.",
+  "tca.toggleHint": "Un compte par entreprise, chacun avec son identifiant et son mot de passe. Il ne voit que cette entreprise. Tout courriel qui lui est destiné (invitation, réinitialisation de mot de passe, notifications) est envoyé à l’adresse de cette personne, marqué [TEST].",
   "tca.company": "Entreprise cliente",
   "tca.pickCompany": "Choisir une entreprise…",
   "tca.companyHint": "Le compte appartient à cette entreprise seulement, comme tout utilisateur client.",

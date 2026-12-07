@@ -2163,7 +2163,7 @@ export const en = {
   "tca.title": "Test client accounts",
   "tca.hint": "Client logins for this person, one per company, to check what a client sees before inviting real people or to debug a client. Never listed to clients.",
   "tca.toggle": "Test accounts as a client",
-  "tca.toggleHint": "One account per company, each with its own login and password. It sees only that company.",
+  "tca.toggleHint": "One account per company, each with its own login and password. It sees only that company. Every email meant for it (invitation, password reset, notifications) is sent to this person's own address instead, marked [TEST].",
   "tca.company": "Client company",
   "tca.pickCompany": "Choose a company…",
   "tca.companyHint": "The account belongs to this company only, like any client user.",

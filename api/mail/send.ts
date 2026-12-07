@@ -1,5 +1,5 @@
 import nodemailer from "nodemailer";
-import { isInternalStaff, readStoredSetting, requireApiUser } from "../db.ts";
+import { isInternalStaff, markTestMail, readStoredSetting, requireApiUser, routeTestMail } from "../db.ts";
 import { mergeSmtp, type Smtp } from "../_lib/smtp.ts";
 
 const EMAIL = /^[^\s@<>,;"]+@[^\s@<>,;"]+\.[^\s@<>,;"]+$/;
@@ -54,15 +54,16 @@ export default async function handler(
       secure: Boolean(smtp.secure) || port === 465,
       auth: smtp.username ? { user: smtp.username, pass: smtp.password || "" } : undefined,
     });
-    await transporter.sendMail({
-      from: smtp.from_name ? { name: smtp.from_name, address: smtp.from_email } : smtp.from_email,
-      to: recipients.join(", "),
-      subject,
-      text,
-      attachments: pdfBase64
-        ? [{ filename, content: Buffer.from(pdfBase64, "base64"), contentType: "application/pdf" }]
-        : [],
-    });
+    const from = smtp.from_name ? { name: smtp.from_name, address: smtp.from_email } : smtp.from_email;
+    const attachments = pdfBase64 ? [{ filename, content: Buffer.from(pdfBase64, "base64"), contentType: "application/pdf" }] : [];
+    // A test account (a staff member's own client login) has no mailbox: its copy goes to the staff member who owns it, marked as a test.
+    const routes = await routeTestMail(recipients);
+    for (const r of routes.filter((x) => x.test)) {
+      const marked = markTestMail(r.test!, subject, text);
+      await transporter.sendMail({ from, to: r.to, subject: marked.subject, text: marked.text, attachments });
+    }
+    const normal = routes.filter((x) => !x.test).map((x) => x.to);
+    if (normal.length) await transporter.sendMail({ from, to: normal.join(", "), subject, text, attachments });
     return res.status(200).json({ ok: true });
   } catch (err) {
     console.error("mail send failed", err);

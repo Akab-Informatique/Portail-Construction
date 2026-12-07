@@ -1,5 +1,5 @@
 import nodemailer from "nodemailer";
-import { clientScopeOf, isInternalStaff, readStoredSetting, requireApiUser, serverQuery } from "./db.ts";
+import { clientScopeOf, isInternalStaff, markTestMail, readStoredSetting, requireApiUser, routeTestMail, serverQuery } from "./db.ts";
 import { mergeSmtp, type Smtp } from "./_lib/smtp.ts";
 
 const MAX_RECIPIENTS = 20;
@@ -88,7 +88,20 @@ async function loadSms(): Promise<Sms> {
   }
 }
 
-async function sendEmail(smtp: Smtp, to: string[], subject: string, text: string) {
+async function sendEmail(smtp: Smtp, toRaw: string[], subjectRaw: string, textRaw: string) {
+  // A test account (a staff member's own client login) has no mailbox: its copy goes to the staff member who owns it, on its own and marked as a test.
+  const routes = await routeTestMail(toRaw);
+  const tests = routes.filter((r) => r.test);
+  const to = routes.filter((r) => !r.test).map((r) => r.to);
+  for (const r of tests) {
+    const marked = markTestMail(r.test!, subjectRaw, textRaw);
+    await sendEmailNow(smtp, [r.to], marked.subject, marked.text);
+  }
+  if (to.length === 0) return;
+  await sendEmailNow(smtp, to, subjectRaw, textRaw);
+}
+
+async function sendEmailNow(smtp: Smtp, to: string[], subject: string, text: string) {
   const port = Number(smtp.port) || 587;
   const transporter = nodemailer.createTransport({
     host: smtp.host,

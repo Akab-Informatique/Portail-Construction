@@ -856,8 +856,47 @@ async function storedJson<T>(key: string): Promise<T | undefined> {
   }
 }
 
+/**
+ * Where a mail really goes. A test account (a staff member's own client login) has no real mailbox: whatever is sent to its login
+ * is delivered to the staff member who owns it, so they receive exactly what that client would. `test` is the login the mail was
+ * meant for (null for a normal address).
+ */
+export type MailRoute = { to: string; test: string | null };
+export async function routeTestMail(addresses: string[]): Promise<MailRoute[]> {
+  const wanted = [...new Set(addresses.map((a) => a.trim()).filter(Boolean))];
+  if (wanted.length === 0) return [];
+  let owners = new Map<string, string>();
+  try {
+    await ensureSchema();
+    const rows = (
+      await getPool().query(
+        `SELECT lower(u.email) AS login, o.email AS owner FROM users u JOIN users o ON o.id = u.test_of
+         WHERE u.test_of IS NOT NULL AND lower(u.email) = ANY($1::text[]) AND o.email <> ''`,
+        [wanted.map((a) => a.toLowerCase())],
+      )
+    ).rows as { login: string; owner: string }[];
+    owners = new Map(rows.map((r) => [r.login, r.owner]));
+  } catch (err) {
+    console.error("test mail routing failed", err);
+  }
+  return wanted.map((a) => (owners.has(a.toLowerCase()) ? { to: owners.get(a.toLowerCase())!, test: a } : { to: a, test: null }));
+}
+
+/** The subject and text of a mail meant for a test account, marked so the staff member knows which test login it was for. */
+export function markTestMail(login: string, subject: string, text: string) {
+  return {
+    subject: `[TEST · ${login}] ${subject}`.slice(0, 300),
+    text: `[TEST] Message destine au compte de test ${login} / Message meant for the test account ${login}\n\n${text}`,
+  };
+}
+
 /** Sends one plain-text mail through the configured SMTP account. Throws when SMTP is not set up. */
-async function sendSystemMail(to: string, subject: string, text: string) {
+async function sendSystemMail(toRaw: string, subjectRaw: string, textRaw: string) {
+  const route = (await routeTestMail([toRaw]))[0] ?? { to: toRaw, test: null };
+  const to = route.to;
+  const marked = route.test ? markTestMail(route.test, subjectRaw, textRaw) : { subject: subjectRaw, text: textRaw };
+  const subject = marked.subject;
+  const text = marked.text;
   const smtp = mergeSmtp(await storedJson<Smtp>("smtp"));
   if (!smtp.host || !smtp.from_email) throw new Error("SMTP is not configured.");
   const port = Number(smtp.port) || 587;
@@ -986,7 +1025,8 @@ async function sendUserLink(userId: number, kind: "invite" | "reset", locale: st
     // The SMTP server's own reply, so the real cause shows (login refused, sender not allowed...).
     return { error: `users.link.mailFailed|${err instanceof Error ? err.message : "?"}` };
   }
-  return { ok: true, email: user.email };
+  // The mail of a test account goes to the staff member who owns it: say where it really went.
+  return { ok: true, email: (await routeTestMail([user.email]))[0]?.to ?? user.email };
 }
 
 async function finishPasswordReset(tokenRaw: string, password: string) {
