@@ -41,6 +41,7 @@ import { CompanyDialog } from "@/components/admin/CompanyDialog";
 import { StaffCreateDialog } from "@/components/admin/StaffCreateDialog";
 import { AccountStatus } from "@/components/admin/AccountStatus";
 import { StaffProfile } from "@/components/admin/StaffProfile";
+import { TestClientAccount } from "@/components/admin/TestClientAccount";
 import { PermMatrix } from "@/components/admin/PermMatrix";
 import { CLIENT_MARKER, CLIENT_PROJECT_MODULES, CLIENT_SECTIONS } from "@/lib/client-rights";
 import { ProjectPicker } from "@/components/admin/parts";
@@ -821,6 +822,7 @@ function PersonEditor({
           <span className="flex items-center gap-3">
             <UserAvatar name={person.name} hint={person.avatar_initials} />
             {person.name}
+            {person.test_of ? <span className="rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-amber-700 dark:text-amber-300">{t("tca.badge")}</span> : null}
           </span>
         </Heading>
         <AccountStatus user={person} />
@@ -830,11 +832,15 @@ function PersonEditor({
       </Card>
 
       {admin ? (
-        <div className="rounded-xl border border-primary/25 bg-primary/6 px-5 py-8 text-sm text-muted-foreground">{t("people.adminBanner")}</div>
+        <>
+          <div className="rounded-xl border border-primary/25 bg-primary/6 px-5 py-8 text-sm text-muted-foreground">{t("people.adminBanner")}</div>
+          {staff && !wizard ? <TestClientAccount key={`tca-${person.id}`} owner={person} clients={data.clients} onChanged={done} /> : null}
+        </>
       ) : (
         <>
           <Tabs tabs={tabs} value={active} onChange={setTab} />
           {active === "profile" ? <StaffProfile key={person.id} person={person} kind={staff ? "staff" : "client"} clients={data.clients} companyId={companyIds[0] ?? null} onChanged={done} onDeleted={() => { setTab("summary"); void reload(); }} /> : null}
+          {active === "profile" && staff ? <TestClientAccount key={`tca-${person.id}`} owner={person} clients={data.clients} onChanged={done} /> : null}
           {active === "summary" ? (
             <AccessSummary
               staff={staff}

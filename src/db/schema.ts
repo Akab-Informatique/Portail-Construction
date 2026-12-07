@@ -29,6 +29,8 @@ export const users = pgTable("users", {
   must_change_password: integer("must_change_password").notNull().default(0),
   tutorial_done: integer("tutorial_done").notNull().default(0),
   created_at: timestamp("created_at").default(sql`now()`).notNull(),
+  /** A staff member's own client login, made to test the portal as a client: the id of that staff member. Never listed to clients. */
+  test_of: integer("test_of"),
 });
 
 /** When each account was activated (the person chose their own password or signed in) and when they last signed in. Administrators only. */

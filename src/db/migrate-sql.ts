@@ -10,6 +10,7 @@ UPDATE users SET all_clients = 1 WHERE all_clients IS NULL AND user_type = 'inte
 UPDATE users SET all_clients = 0 WHERE all_clients IS NULL;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS must_change_password INTEGER;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS tutorial_done INTEGER;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS test_of INTEGER;
 UPDATE users SET must_change_password = 0 WHERE must_change_password IS NULL;
 UPDATE users SET tutorial_done = 1 WHERE tutorial_done IS NULL;
 CREATE TABLE IF NOT EXISTS clients (id SERIAL PRIMARY KEY, name TEXT NOT NULL, company_name TEXT NOT NULL, email TEXT, phone TEXT, address TEXT, city TEXT, state TEXT, zip TEXT, notes TEXT, status TEXT NOT NULL, created_at TIMESTAMP DEFAULT NOW() NOT NULL);

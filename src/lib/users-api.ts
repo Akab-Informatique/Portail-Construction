@@ -19,6 +19,7 @@ const USER_COLUMNS = [
   "must_change_password",
   "tutorial_done",
   "created_at",
+  "test_of",
 ] as const;
 
 function rowToUser(row: unknown): User {
@@ -42,6 +43,7 @@ function rowToUser(row: unknown): User {
     must_change_password: Number(data.must_change_password ?? 0),
     tutorial_done: Number(data.tutorial_done ?? 0),
     created_at: (data.created_at as Date) ?? new Date(),
+    test_of: data.test_of == null ? null : Number(data.test_of),
   };
 }
 
@@ -220,6 +222,17 @@ export async function removeClientUser(userId: number, clientId: number): Promis
   return "deleted";
 }
 
+/** Everything a test account (a staff member's own client login) owns, then the account itself. Nothing it wrote in projects is removed. */
+export async function removeTestAccount(userId: number): Promise<void> {
+  await db.delete(schema.client_users).where(eq(schema.client_users.user_id, userId));
+  await db.delete(schema.user_permissions).where(eq(schema.user_permissions.user_id, userId));
+  await db.delete(schema.user_access_groups).where(eq(schema.user_access_groups.user_id, userId));
+  await db.delete(schema.user_clients).where(eq(schema.user_clients.user_id, userId));
+  await db.delete(schema.project_members).where(eq(schema.project_members.user_id, userId));
+  await db.delete(schema.sharepoint_shares).where(eq(schema.sharepoint_shares.user_id, userId));
+  await db.delete(schema.users).where(eq(schema.users.id, userId));
+}
+
 /**
  * Deletes an employee's account with everything that was given to them (rights, groups, projects, folder levels, report access,
  * notebook). What they recorded (time, expenses, notes in projects) stays. You cannot delete yourself or the last administrator.
@@ -230,6 +243,8 @@ export async function removeStaffUser(userId: number, currentUserId?: number): P
   const target = people.find((u) => u.id === userId);
   if (!target) throw new Error("users.error.notFound");
   if (target.is_admin === 1 && people.filter((u) => u.is_admin === 1 && u.is_active === 1 && u.id !== userId).length === 0) throw new Error("users.error.lastAdmin");
+  // The person's test client logins go with them.
+  for (const test of people.filter((u) => u.test_of === userId)) await removeTestAccount(test.id);
   await db.delete(schema.user_permissions).where(eq(schema.user_permissions.user_id, userId));
   await db.delete(schema.user_access_groups).where(eq(schema.user_access_groups.user_id, userId));
   await db.delete(schema.user_clients).where(eq(schema.user_clients.user_id, userId));

@@ -300,6 +300,12 @@ async function ensureApiRoles() {
     ...policy("projects", "frx_client_published_project", `AS RESTRICTIVE FOR SELECT TO ${ROLE_CLIENT} USING (published = 1)`),
     ...[...PROJECT_SCOPED, "project_attachments"].flatMap((table) => policy(table, "frx_client_open_project", `AS RESTRICTIVE FOR SELECT TO ${ROLE_CLIENT} USING (frx_project_open(project_id))`)),
     ...["activities", "billing_files", "billing_documents"].flatMap((table) => policy(table, "frx_client_open_project", `AS RESTRICTIVE FOR SELECT TO ${ROLE_CLIENT} USING (project_id IS NULL OR frx_project_open(project_id))`)),
+    // A test account (a staff member's own client login) is never listed to real clients; it still sees itself.
+    `CREATE OR REPLACE FUNCTION frx_is_test_user(uid integer) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
+       SELECT EXISTS (SELECT 1 FROM users WHERE id = uid AND test_of IS NOT NULL)
+     $$`,
+    ...policy("users", "frx_client_no_test", `AS RESTRICTIVE FOR SELECT TO ${ROLE_CLIENT} USING (test_of IS NULL OR id = ${ME})`),
+    ...policy("client_users", "frx_client_no_test", `AS RESTRICTIVE FOR SELECT TO ${ROLE_CLIENT} USING (user_id = ${ME} OR NOT frx_is_test_user(user_id))`),
     // A hidden team member (a test user) is not listed to clients; they still see their own membership.
     ...policy("project_members", "frx_client_visible_member", `AS RESTRICTIVE FOR SELECT TO ${ROLE_CLIENT} USING (hidden = 0 OR user_id = ${ME})`),
     // Uploaded invoices/quotes: clients only ever see published rows, and may only accept/decline a quote that is waiting for them.
@@ -393,7 +399,7 @@ export async function runSql(sql: string, params: unknown[] = []) {
 
 /** Same column order as schema.users, with the hash blanked. */
 const USERS_RETURNING =
-  "id, name, email, '' AS password, user_type, title, phone, is_active, is_admin, avatar_initials, locale, theme, all_clients, must_change_password, tutorial_done, created_at";
+  "id, name, email, '' AS password, user_type, title, phone, is_active, is_admin, avatar_initials, locale, theme, all_clients, must_change_password, tutorial_done, created_at, test_of";
 
 /** Columns that must never leave the server, looked up by table/column OID. */
 let hiddenColumns: Set<string> | null = null;
@@ -459,7 +465,10 @@ async function allowedScopeUncached(session: ScopedSession): Promise<{ ids: stri
     const result = await pool.query("SELECT client_id FROM client_users WHERE user_id = $1", [session.id]);
     // A client account sees only the projects of its company that it was assigned to.
     const assigned = await pool.query(
-      "SELECT pm.project_id AS id FROM project_members pm JOIN projects p ON p.id = pm.project_id JOIN client_users cu ON cu.client_id = p.client_id AND cu.user_id = $1 WHERE pm.user_id = $1",
+      `SELECT pm.project_id AS id FROM project_members pm JOIN projects p ON p.id = pm.project_id JOIN client_users cu ON cu.client_id = p.client_id AND cu.user_id = $1 WHERE pm.user_id = $1
+       UNION
+       SELECT p.id FROM projects p JOIN client_users cu ON cu.client_id = p.client_id AND cu.user_id = $1
+         JOIN users u ON u.id = cu.user_id AND u.test_of IS NOT NULL`,
       [session.id],
     );
     // Projects opened by an access group the person belongs to count too, within their own company.
@@ -544,7 +553,7 @@ export async function loginUser(email: string, password: string) {
   await ensureSchema();
   await ensureDemoUsers();
   const result = await getPool().query(
-    `SELECT id, name, email, user_type, title, phone, is_active, is_admin, avatar_initials, locale, theme, all_clients, must_change_password, tutorial_done, created_at, password
+    `SELECT id, name, email, user_type, title, phone, is_active, is_admin, avatar_initials, locale, theme, all_clients, must_change_password, tutorial_done, created_at, test_of, password
      FROM users
      WHERE lower(email) = lower($1)
      LIMIT 1`,
@@ -579,6 +588,7 @@ export async function loginUser(email: string, password: string) {
       must_change_password: Number(row.must_change_password ?? 0),
       tutorial_done: Number(row.tutorial_done ?? 0),
       created_at: row.created_at,
+      test_of: row.test_of == null ? null : Number(row.test_of),
       password: "",
     },
   };
@@ -600,6 +610,7 @@ const PUBLIC_USER_COLUMNS = [
   "must_change_password",
   "tutorial_done",
   "created_at",
+  "test_of",
 ] as const;
 
 function publicUser(row: unknown) {
@@ -622,6 +633,8 @@ function publicUser(row: unknown) {
     must_change_password: Number(data.must_change_password ?? 0),
     tutorial_done: Number(data.tutorial_done ?? 0),
     created_at: data.created_at,
+    // A staff member's own client login, for testing: the id of that staff member (null for everyone else).
+    test_of: data.test_of == null ? null : Number(data.test_of),
     password: "",
   };
 }
@@ -663,7 +676,7 @@ async function loadSessionUser(req: { headers?: Record<string, unknown> }) {
 async function loadSessionUserUncached(token: string) {
   const result = await getPool().query(
     `SELECT u.id, u.name, u.email, u.user_type, u.title, u.phone, u.is_active, u.is_admin,
-            u.avatar_initials, u.locale, u.theme, u.all_clients, u.must_change_password, u.tutorial_done, u.created_at, s.expires_at,
+            u.avatar_initials, u.locale, u.theme, u.all_clients, u.must_change_password, u.tutorial_done, u.created_at, u.test_of, s.expires_at,
             COALESCE(s.view_as, 'admin') AS view_as
      FROM sessions s
      JOIN users u ON u.id = s.user_id
@@ -1270,7 +1283,7 @@ export async function handleDbRequest(req: { method?: string; body?: any; header
       }
       await ensureSchema();
       const result = await getPool().query(
-        `SELECT id, name, email, user_type, title, phone, is_active, is_admin, avatar_initials, locale, theme, all_clients, created_at
+        `SELECT id, name, email, user_type, title, phone, is_active, is_admin, avatar_initials, locale, theme, all_clients, created_at, test_of
          FROM users
          ORDER BY id ASC`,
       );
@@ -1319,7 +1332,7 @@ export async function handleDbRequest(req: { method?: string; body?: any; header
       const inserted = await getPool().query(
         `INSERT INTO users (name, email, password, user_type, title, phone, is_active, is_admin, avatar_initials, locale, theme, all_clients, must_change_password, tutorial_done)
          VALUES ($1, $2, $3, $4, $5, $6, 1, $7, $8, $11, 'light', $9, $10, 0)
-         RETURNING id, name, email, user_type, title, phone, is_active, is_admin, avatar_initials, locale, theme, all_clients, must_change_password, tutorial_done, created_at`,
+         RETURNING id, name, email, user_type, title, phone, is_active, is_admin, avatar_initials, locale, theme, all_clients, must_change_password, tutorial_done, created_at, test_of`,
         [
           name,
           email,
@@ -1395,7 +1408,7 @@ export async function handleDbRequest(req: { method?: string; body?: any; header
       }
       if (password || isActive === 0) await revokeUserSessions(id);
       const updated = await getPool().query(
-        `SELECT id, name, email, user_type, title, phone, is_active, is_admin, avatar_initials, locale, theme, all_clients, must_change_password, tutorial_done, created_at FROM users WHERE id=$1`,
+        `SELECT id, name, email, user_type, title, phone, is_active, is_admin, avatar_initials, locale, theme, all_clients, must_change_password, tutorial_done, created_at, test_of FROM users WHERE id=$1`,
         [id],
       );
       return res.status(200).json({ user: publicUser(updated.rows[0]) });

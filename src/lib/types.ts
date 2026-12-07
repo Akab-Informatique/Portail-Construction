@@ -19,6 +19,8 @@ export type User = {
   must_change_password: number;
   tutorial_done: number;
   created_at: Date;
+  /** Set on a test account (a staff member's own client login): the id of that staff member. */
+  test_of?: number | null;
 };
 
 export type ViewAsMode = "admin" | "staff" | "client";

@@ -91,6 +91,7 @@ function toSession(row: Record<string, unknown> | typeof schema.users.$inferSele
     must_change_password: Number(data.must_change_password ?? 0),
     tutorial_done: Number(data.tutorial_done ?? 0),
     created_at: (data.created_at as Date) ?? new Date(),
+    test_of: data.test_of == null ? null : Number(data.test_of),
   };
 }
 
