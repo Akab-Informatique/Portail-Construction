@@ -129,13 +129,6 @@ export async function getAccessibleProjectIds(user: SessionUser | null): Promise
   // A real client account: only the projects it was assigned to (an administrator previewing as a client sees the whole company).
   if (user.user_type === "external" && user.view_as !== "client" && !user.is_admin) {
     try {
-      // A test account (a staff member's own client login) opens every project of its companies, as the real client would see them.
-      if (user.test_of) {
-        const own = await db.select({ client_id: schema.client_users.client_id }).from(schema.client_users).where(eq(schema.client_users.user_id, user.id));
-        if (own.length === 0) return [];
-        const all = await db.select({ id: schema.projects.id }).from(schema.projects).where(inArray(schema.projects.client_id, own.map((l) => l.client_id)));
-        return all.map((p) => p.id);
-      }
       const mine = await db.select({ project_id: schema.project_members.project_id }).from(schema.project_members).where(eq(schema.project_members.user_id, user.id));
       // Projects opened by a group count too, but only inside the person's own company.
       const viaGroups = await groupProjectIds(user.id);

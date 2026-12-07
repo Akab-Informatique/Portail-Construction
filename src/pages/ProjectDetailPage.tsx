@@ -86,7 +86,7 @@ export function ProjectDetailPage() {
       setPeople(users as User[]);
       // The client never gets the members marked as hidden (the database also refuses them to a real client).
       const asClientView = user?.user_type === "external" || user?.view_as === "client";
-      setMembers(mems.filter((m) => !(asClientView && m.hidden === 1 && m.user_id !== user?.id)).map((m) => ({ user_id: m.user_id, role: m.role, hidden: m.hidden })));
+      setMembers(mems.filter((m) => !(asClientView && (m.hidden === 1 || Boolean((users as User[]).find((p) => p.id === m.user_id)?.test_of)) && m.user_id !== user?.id)).map((m) => ({ user_id: m.user_id, role: m.role, hidden: m.hidden })));
     } catch (err) {
       console.error("ProjectDetailPage load failed", err);
     } finally {

@@ -307,7 +307,7 @@ async function ensureApiRoles() {
     ...policy("users", "frx_client_no_test", `AS RESTRICTIVE FOR SELECT TO ${ROLE_CLIENT} USING (test_of IS NULL OR id = ${ME})`),
     ...policy("client_users", "frx_client_no_test", `AS RESTRICTIVE FOR SELECT TO ${ROLE_CLIENT} USING (user_id = ${ME} OR NOT frx_is_test_user(user_id))`),
     // A hidden team member (a test user) is not listed to clients; they still see their own membership.
-    ...policy("project_members", "frx_client_visible_member", `AS RESTRICTIVE FOR SELECT TO ${ROLE_CLIENT} USING (hidden = 0 OR user_id = ${ME})`),
+    ...policy("project_members", "frx_client_visible_member", `AS RESTRICTIVE FOR SELECT TO ${ROLE_CLIENT} USING ((hidden = 0 AND NOT frx_is_test_user(user_id)) OR user_id = ${ME})`),
     // Uploaded invoices/quotes: clients only ever see published rows, and may only accept/decline a quote that is waiting for them.
     ...policy("billing_files", "frx_client_published", `AS RESTRICTIVE FOR SELECT TO ${ROLE_CLIENT} USING (published = 1)`),
     `GRANT UPDATE (status, accepted_by, accepted_at, signature, staff_seen) ON billing_files TO ${ROLE_CLIENT}`,
@@ -465,10 +465,7 @@ async function allowedScopeUncached(session: ScopedSession): Promise<{ ids: stri
     const result = await pool.query("SELECT client_id FROM client_users WHERE user_id = $1", [session.id]);
     // A client account sees only the projects of its company that it was assigned to.
     const assigned = await pool.query(
-      `SELECT pm.project_id AS id FROM project_members pm JOIN projects p ON p.id = pm.project_id JOIN client_users cu ON cu.client_id = p.client_id AND cu.user_id = $1 WHERE pm.user_id = $1
-       UNION
-       SELECT p.id FROM projects p JOIN client_users cu ON cu.client_id = p.client_id AND cu.user_id = $1
-         JOIN users u ON u.id = cu.user_id AND u.test_of IS NOT NULL`,
+      "SELECT pm.project_id AS id FROM project_members pm JOIN projects p ON p.id = pm.project_id JOIN client_users cu ON cu.client_id = p.client_id AND cu.user_id = $1 WHERE pm.user_id = $1",
       [session.id],
     );
     // Projects opened by an access group the person belongs to count too, within their own company.

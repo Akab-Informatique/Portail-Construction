@@ -58,8 +58,10 @@ export async function setUserProjects(userId: number, projectIds: number[], scop
     if (inScope(row.project_id) && !want.has(row.project_id)) await db.delete(schema.project_members).where(eq(schema.project_members.id, row.id));
   }
   const have = new Set(existing.map((r) => r.project_id));
+  // A test account (a staff member's own client login) is always added hidden: it is never shown on a project team to clients.
+  const hidden = (await db.select({ test_of: schema.users.test_of }).from(schema.users).where(eq(schema.users.id, userId)))[0]?.test_of ? 1 : 0;
   for (const id of want) {
-    if (inScope(id) && !have.has(id)) await db.insert(schema.project_members).values({ project_id: id, user_id: userId, role });
+    if (inScope(id) && !have.has(id)) await db.insert(schema.project_members).values({ project_id: id, user_id: userId, role, hidden });
   }
 }
 

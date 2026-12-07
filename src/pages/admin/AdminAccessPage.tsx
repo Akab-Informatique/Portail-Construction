@@ -466,7 +466,10 @@ export function AdminAccessPage({ audience, embedded = false, view = "users" }: 
                                 <button type="button" onClick={() => select({ kind: "user", id: u.id })} className="flex min-w-0 flex-1 items-center gap-2 px-2 py-1.5 text-left text-sm">
                                   <UserAvatar name={u.name} hint={u.avatar_initials} size="sm" />
                                   <span className="min-w-0 flex-1">
-                                    <span className={cn("block truncate", onUser && "font-medium")}>{u.name}</span>
+                                    <span className={cn("block truncate", onUser && "font-medium")}>
+                                      {u.name}
+                                      {u.test_of ? <span className="ml-1.5 rounded-full border border-amber-500/40 bg-amber-500/10 px-1.5 py-px align-middle text-[9px] font-semibold uppercase text-amber-700 dark:text-amber-300">{t("tca.badge")}</span> : null}
+                                    </span>
                                     <span className="block truncate text-[10px] text-muted-foreground">{u.email}</span>
                                   </span>
                                   <AccountStatus user={u} compact />
