@@ -4,9 +4,8 @@ import { asc, desc, eq } from "drizzle-orm";
 import { CalendarClock, CheckCircle2, ChevronRight, Image as ImageIcon, Mail, Phone, RefreshCw, Sparkles, Users } from "lucide-react";
 import { db, schema } from "../../../db";
 import { useI18n } from "@/lib/i18n";
-import type { MessageKey } from "@/lib/i18n/en";
 import { formatDate, todayISO } from "@/lib/format";
-import { PROJECT_PHASES } from "@/lib/constants";
+import { usePhases } from "@/lib/phases";
 import { projectColor } from "@/lib/project-colors";
 import { projectAchievement, scheduleElapsed } from "@/lib/project-progress";
 import { projectTeam, type TeamEntry } from "@/lib/project-team";
@@ -145,7 +144,9 @@ export function ProjectOverview({ project, client, people, members, reload }: Se
 
   const today = todayISO();
   const a = projectAchievement(project, tasks.map((x) => ({ project_id: x.project_id, status: x.status })));
-  const phaseIdx = Math.max(0, PROJECT_PHASES.findIndex((p) => p.value === project.phase));
+  const { phases: allPhases, labelOf } = usePhases();
+  const phaseList = allPhases.filter((p) => !p.hidden || p.value === project.phase);
+  const phaseIdx = Math.max(0, phaseList.findIndex((p) => p.value === project.phase));
   const elapsed = scheduleElapsed(project.start_date, project.end_date, today);
   const left = project.end_date ? days(today, project.end_date) : null;
   const done = tasks.filter((x) => x.status === "completed");
@@ -157,9 +158,9 @@ export function ProjectOverview({ project, client, people, members, reload }: Se
   // Only good news goes to the writer: what is done, what is under way, what comes next.
   const facts = {
     project: project.name,
-    phase: t(`phase.${project.phase}` as MessageKey),
+    phase: labelOf(project.phase),
     phaseNumber: phaseIdx + 1,
-    phaseCount: PROJECT_PHASES.length,
+    phaseCount: phaseList.length,
     progressPercent: a.percent,
     tasksDone: a.done,
     tasksTotal: a.total,
@@ -255,7 +256,7 @@ export function ProjectOverview({ project, client, people, members, reload }: Se
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         <Card className="gap-3 p-5">
           <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">{t("gantt.phase")}</p>
-          <PhaseBar project={project} color={color} />
+          <PhaseBar project={project} color={color} edit={{ canEdit: user?.view_as !== "client" && (Boolean(user?.is_admin) || user?.user_type === "internal"), onChanged: () => void reload() }} />
         </Card>
         <Card className="gap-3 p-5">
           <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">{t("ov2.schedule")}</p>

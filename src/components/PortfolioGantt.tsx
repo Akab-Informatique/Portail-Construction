@@ -1,3 +1,4 @@
+import { usePhases } from "@/lib/phases";
 import { Fragment, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowUpRight, ChevronDown } from "lucide-react";
@@ -24,6 +25,7 @@ const LABEL_W = 270;
  */
 export function PortfolioGantt({ projects, clients = [], tasks = [] }: { projects: Project[]; clients?: Client[]; tasks?: TaskLite[] }) {
   const { t, locale } = useI18n();
+  const { labelOf } = usePhases();
   const today = todayISO();
   const [openId, setOpenId] = useState<number | null>(null);
 
@@ -106,7 +108,7 @@ export function PortfolioGantt({ projects, clients = [], tasks = [] }: { project
               {open ? (
                 <div className="grid grid-cols-2 gap-x-4 gap-y-3 border-t px-3 py-3">
                   <Detail label={t("gantt.number")} value={project.project_number} />
-                  <Detail label={t("gantt.phase")} value={project.phase ? project.phase.replace(/_/g, " ") : "—"} capitalize />
+                  <Detail label={t("gantt.phase")} value={labelOf(project.phase)} />
                   <Detail label={t("gantt.achievement")} value={`${percent}%`} sub={basis === "tasks" ? t("gantt.basisTasks", { done, total }) : basis === "status" ? t("gantt.basisStatus") : t("gantt.basisSchedule")} />
                   <div>
                     <p className="text-[11px] uppercase tracking-[0.1em] text-muted-foreground">{t("project.status")}</p>
@@ -221,7 +223,7 @@ export function PortfolioGantt({ projects, clients = [], tasks = [] }: { project
                   >
                     <Detail label={t("gantt.client")} value={client?.company_name ?? "—"} />
                     <Detail label={t("gantt.number")} value={project.project_number} />
-                    <Detail label={t("gantt.phase")} value={project.phase ? project.phase.replace(/_/g, " ") : "—"} capitalize />
+                    <Detail label={t("gantt.phase")} value={labelOf(project.phase)} />
                     <div>
                       <p className="text-[11px] uppercase tracking-[0.1em] text-muted-foreground">{t("project.status")}</p>
                       <div className="mt-1">

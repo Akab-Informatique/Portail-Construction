@@ -55,6 +55,8 @@ const TONES: Record<string, string> = {
   closeout: "bg-slate-500/12 text-slate-700 border-slate-500/20 dark:text-slate-300",
 };
 
+export const toneFor = (value: string | null | undefined) => (value ? TONES[value] : undefined) ?? "bg-slate-500/12 text-slate-700 border-slate-500/20 dark:text-slate-300";
+
 export function StatusBadge({
   value,
   className,

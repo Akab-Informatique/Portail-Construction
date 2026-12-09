@@ -17,6 +17,7 @@ import type { Client, ModuleId, Project, User } from "@/lib/types";
 import { PageHeader } from "@/components/PageHeader";
 import { EmptyState } from "@/components/EmptyState";
 import { StatusBadge } from "@/components/StatusBadge";
+import { PhaseBadge } from "@/components/PhaseMenu";
 import { PageSkeleton } from "@/components/Skeleton";
 import { ProjectTopNav } from "@/components/ProjectTopNav";
 import { PunchRuleChip } from "@/components/PunchRule";
@@ -141,7 +142,7 @@ export function ProjectDetailPage() {
           <>
             {user?.user_type === "external" || user?.view_as === "client" ? null : <PunchRuleChip project={project} onClick={isAdmin ? () => setRuleOpen(true) : undefined} />}
             <StatusBadge value={project.status} />
-            <StatusBadge value={project.phase} />
+            <PhaseBadge project={project} canEdit={user?.view_as !== "client" && (isAdmin || user?.user_type === "internal")} onChanged={() => void load()} />
             {isAdmin || user?.user_type === "internal" ? (
               <Button
                 variant="outline"

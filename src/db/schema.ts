@@ -525,6 +525,16 @@ export const project_finance = pgTable("project_finance", {
   created_at: timestamp("created_at").default(sql`now()`).notNull(),
 });
 
+/** Phases staff added on top of the built-in ones; a project's phase holds the `value`. */
+export const project_phases = pgTable("project_phases", {
+  id: serial("id").primaryKey(),
+  value: text("value").notNull(),
+  label: text("label").notNull(),
+  sort_order: integer("sort_order").notNull().default(0),
+  /** 1 = taken off the quick list; projects already using it keep it. A built-in phase hidden this way has an empty label. */
+  hidden: integer("hidden").notNull().default(0),
+  created_at: timestamp("created_at").default(sql`now()`).notNull(),
+});
 export const app_settings = pgTable("app_settings", {
   id: serial("id").primaryKey(),
   key: text("key").notNull(),

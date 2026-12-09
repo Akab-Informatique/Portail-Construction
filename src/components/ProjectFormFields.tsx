@@ -7,7 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useI18n } from "@/lib/i18n";
 import type { MessageKey } from "@/lib/i18n/en";
-import { PROJECT_PHASES, PROJECT_STATUSES, PROJECT_TYPES } from "@/lib/constants";
+import { PROJECT_STATUSES, PROJECT_TYPES } from "@/lib/constants";
+import { usePhases } from "@/lib/phases";
 import { assignProjectFolder, callSharePoint, loadAllFolders, loadProjectFolders, type SpItem } from "@/lib/sharepoint";
 import { getSharePointSettings, sharepointReady } from "@/lib/settings";
 import type { Client, Project } from "@/lib/types";
@@ -166,6 +167,7 @@ export function ProjectFormFields({
   assignedName?: string;
 }) {
   const { t } = useI18n();
+  const { choices } = usePhases();
   return (
     <div className="grid gap-4">
       {clients && onClientId ? (
@@ -232,9 +234,9 @@ export function ProjectFormFields({
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {PROJECT_PHASES.map((s) => (
+              {choices(form.phase).map((s) => (
                 <SelectItem key={s.value} value={s.value}>
-                  {t(`status.${s.value}` as MessageKey)}
+                  {s.label}
                 </SelectItem>
               ))}
             </SelectContent>

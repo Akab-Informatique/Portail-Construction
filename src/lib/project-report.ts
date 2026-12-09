@@ -1,3 +1,4 @@
+import { phaseLabeler } from "@/lib/phases";
 import { inArray } from "drizzle-orm";
 import { db, dbReady, schema } from "../db";
 import type { Client, CompanyProfile, Locale, Project, TimePunch, User } from "./types";
@@ -136,6 +137,7 @@ export async function buildReport(opts: {
 
   const built: Record<string, () => Promise<BuiltSection> | BuiltSection> = {
     snapshot: async () => {
+      const phaseName = await phaseLabeler(t as never);
       const tasks = await db.select().from(schema.project_tasks).where(inArray(schema.project_tasks.project_id, ids));
       const moneyOn = want.has("budget") || want.has("portfolio") || want.has("changes");
       const rows: ReportRow[] = projects.map((p) => {
@@ -143,7 +145,7 @@ export async function buildReport(opts: {
         const a = projectAchievement(p, mine.map((x) => ({ project_id: x.project_id, status: x.status })));
         const open = mine.filter((x) => x.status !== "completed").length;
         const client = opts.clients.find((c) => c.id === p.client_id)?.company_name ?? "—";
-        const parts = [`${client}`, `${p.status} · ${p.phase}`, `${a.percent} %`, `${formatDate(p.start_date, locale)} → ${formatDate(p.end_date, locale)}`, t("reports.snap.openTasks", { n: open })];
+        const parts = [`${client}`, `${p.status} · ${phaseName(p.phase)}`, `${a.percent} %`, `${formatDate(p.start_date, locale)} → ${formatDate(p.end_date, locale)}`, t("reports.snap.openTasks", { n: open })];
         if (moneyOn) parts.push(`${money(p.spent, locale)} / ${money(p.budget, locale)}`);
         return { label: `${p.project_number} · ${p.name}`, value: parts.join(" · ") };
       });

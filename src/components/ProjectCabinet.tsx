@@ -1,35 +1,37 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { ChevronDown, ChevronRight, Star } from "lucide-react";
-import { PROJECT_PHASES } from "@/lib/constants";
+import { usePhases } from "@/lib/phases";
 import { formatDate, todayISO } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
-import type { MessageKey } from "@/lib/i18n/en";
 import { projectColor } from "@/lib/project-colors";
 import { projectAchievement, type TaskLite } from "@/lib/project-progress";
 import { projectSectionPath } from "@/lib/project-nav";
 import { StatusBadge } from "@/components/StatusBadge";
+import { PhaseMenu } from "@/components/PhaseMenu";
 import { cn } from "@/lib/utils";
 import type { Client, Project } from "@/lib/types";
 
 const DAY = 86400000;
 const days = (a: string, b: string) => Math.round((new Date(`${b}T00:00:00`).getTime() - new Date(`${a}T00:00:00`).getTime()) / DAY);
 
-/** Seven phases as one segmented bar: finished ones filled, the current one lit, the rest faint. */
-export function PhaseBar({ project, color }: { project: Project; color: string }) {
+/** The phases as one segmented bar: finished ones filled, the current one lit, the rest faint. A phase taken off the quick list stays in the bar while a project is on it. */
+export function PhaseBar({ project, color, edit }: { project: Project; color: string; edit?: { canEdit: boolean; onChanged: () => void } }) {
   const { t } = useI18n();
+  const { phases: all, labelOf } = usePhases();
+  const phases = all.filter((p) => !p.hidden || p.value === project.phase);
   const finished = project.status === "completed";
-  const current = Math.max(0, PROJECT_PHASES.findIndex((p) => p.value === project.phase));
+  const current = Math.max(0, phases.findIndex((p) => p.value === project.phase));
   return (
     <div>
       <div className="flex gap-1">
-        {PROJECT_PHASES.map((phase, i) => {
+        {phases.map((phase, i) => {
           const done = finished || i < current;
           const now = !finished && i === current;
           return (
             <span
               key={phase.value}
-              title={t(`phase.${phase.value}` as MessageKey)}
+              title={phase.label}
               className={cn("h-2 flex-1 rounded-full transition-colors", now && "frx-phase-now")}
               style={{
                 background: done || now ? color : `color-mix(in srgb, ${color} 16%, transparent)`,
@@ -42,9 +44,20 @@ export function PhaseBar({ project, color }: { project: Project; color: string }
       </div>
       <p className="mt-1 flex items-center justify-between text-[10px] uppercase tracking-[0.1em] text-muted-foreground">
         <span className="font-semibold" style={{ color }}>
-          {finished ? t("status.completed") : t(`phase.${project.phase}` as MessageKey)}
+          {finished ? (
+            t("status.completed")
+          ) : edit?.canEdit ? (
+            <PhaseMenu project={project} canEdit onChanged={edit.onChanged}>
+              <button type="button" title={t("ph.change")} className="inline-flex items-center gap-1 rounded uppercase outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">
+                {labelOf(project.phase)}
+                <ChevronDown className="size-3" />
+              </button>
+            </PhaseMenu>
+          ) : (
+            labelOf(project.phase)
+          )}
         </span>
-        <span className="tabular-nums">{t("cab.phaseOf", { n: finished ? PROJECT_PHASES.length : current + 1, total: PROJECT_PHASES.length })}</span>
+        <span className="tabular-nums">{t("cab.phaseOf", { n: finished ? phases.length : current + 1, total: phases.length })}</span>
       </p>
     </div>
   );
