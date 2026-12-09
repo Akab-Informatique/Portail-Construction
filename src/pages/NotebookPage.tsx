@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { desc, eq } from "drizzle-orm";
-import { Check, Loader2, Lock, NotebookPen, Plus, Search, Send, Trash2, Undo2 } from "lucide-react";
+import { Check, Loader2, Lock, Mic, NotebookPen, Plus, Search, Send, Square, Trash2, Undo2 } from "lucide-react";
 import { db, dbReady, schema } from "../db";
 import { useAuth } from "@/lib/auth";
 import { useI18n } from "@/lib/i18n";
@@ -42,6 +42,7 @@ export function NotebookPage() {
   const [selected, setSelected] = useState<number | null>(null);
   const [query, setQuery] = useState("");
   const [section, setSection] = useState("all");
+  const [projectFilter, setProjectFilter] = useState("all");
   const [draft, setDraft] = useState<Draft>({ title: "", body: "", project_id: "none" });
   const [state, setState] = useState<"idle" | "saving" | "saved">("idle");
   const [visibility, setVisibility] = useState<Visibility>("internal");
@@ -54,6 +55,10 @@ export function NotebookPage() {
   notesRef.current = notes;
   const selectedRef = useRef<number | null>(null);
   selectedRef.current = selected;
+  const [listening, setListening] = useState(false);
+  const [voiceError, setVoiceError] = useState("");
+  const recognition = useRef<{ stop: () => void } | null>(null);
+  const changeRef = useRef<(patch: Partial<Draft>) => void>(() => undefined);
 
   const load = useCallback(async () => {
     await dbReady;
@@ -119,6 +124,45 @@ export function NotebookPage() {
     const id = selected;
     timer.current = window.setTimeout(() => void save(id, next), SAVE_DELAY);
   };
+
+  changeRef.current = change;
+
+  // dictation: the browser's speech recognition types what is said at the end of the page
+  function stopVoice() {
+    recognition.current?.stop();
+    recognition.current = null;
+    setListening(false);
+  }
+  function toggleVoice() {
+    if (listening) return stopVoice();
+    const Ctor = (window as unknown as { SpeechRecognition?: new () => any; webkitSpeechRecognition?: new () => any }).SpeechRecognition ?? (window as unknown as { webkitSpeechRecognition?: new () => any }).webkitSpeechRecognition;
+    if (!Ctor) return setVoiceError(t("nb.voiceUnsupported"));
+    setVoiceError("");
+    const rec = new Ctor();
+    rec.lang = locale === "fr" ? "fr-CA" : "en-CA";
+    rec.continuous = true;
+    rec.interimResults = false;
+    rec.onresult = (e: { resultIndex: number; results: ArrayLike<{ isFinal: boolean; 0: { transcript: string } }> }) => {
+      let said = "";
+      for (let i = e.resultIndex; i < e.results.length; i++) if (e.results[i].isFinal) said += e.results[i][0].transcript;
+      said = said.trim();
+      if (!said) return;
+      const body = latest.current.body;
+      changeRef.current({ body: body && !/\s$/.test(body) ? `${body} ${said}` : `${body}${said}` });
+    };
+    rec.onerror = (e: { error: string }) => {
+      if (e.error === "not-allowed" || e.error === "service-not-allowed") setVoiceError(t("nb.voiceDenied"));
+    };
+    rec.onend = () => {
+      recognition.current = null;
+      setListening(false);
+    };
+    recognition.current = rec;
+    setListening(true);
+    rec.start();
+  }
+  // leaving the page or switching notes ends the dictation
+  useEffect(() => stopVoice, [selected]);
 
   // switching notes or leaving the page must not lose the last keystrokes
   useEffect(() => {
@@ -198,15 +242,16 @@ export function NotebookPage() {
     const q = query.trim().toLowerCase();
     return notes
       .filter((n) => section === "all" || (section === "none" ? n.project_id === null : String(n.project_id) === section))
+      .filter((n) => section !== "all" || projectFilter === "all" || String(n.project_id) === projectFilter)
       .filter((n) => !q || `${n.title} ${n.body}`.toLowerCase().includes(q));
-  }, [notes, query, section]);
+  }, [notes, query, section, projectFilter]);
 
   const project = projectOf(draft.project_id === "none" ? null : Number(draft.project_id));
   const color = project ? projectColor(project) : "#e4002b";
   const stampLabel = note ? new Intl.DateTimeFormat(locale === "fr" ? "fr-CA" : "en-CA", { dateStyle: "full", timeStyle: "short" }).format(new Date(note.created_on)) : "";
 
   const tabs = [
-    { key: "all", label: t("sch.filter.all"), color: "#8a8577", n: notes.length },
+    { key: "all", label: t("nb.tab.project"), color: "#8a8577", n: notes.length },
     { key: "none", label: t("nb.general"), color: "#6b7280", n: loose },
     ...sections,
   ];
@@ -255,6 +300,21 @@ export function NotebookPage() {
           <div className="relative border-b border-[#ddd6c2] p-3">
             <Search className="pointer-events-none absolute top-5.5 left-6 size-4 text-[#8a8577]" />
             <Input className="h-9 border-[#d6cfba] bg-white/70 pl-9 dark:bg-white/70 text-[#1f2a44] placeholder:text-[#8a8577]" value={query} placeholder={t("nb.search")} onChange={(e) => setQuery(e.target.value)} />
+            {section === "all" && sections.length > 0 ? (
+              <Select value={projectFilter} onValueChange={setProjectFilter}>
+                <SelectTrigger className="mt-2 h-9 w-full border-[#d6cfba] bg-white/70 text-[#1f2a44] dark:bg-white/70">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">{t("nb.allProjects")}</SelectItem>
+                  {sections.map((s) => (
+                    <SelectItem key={s.key} value={s.key}>
+                      {s.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            ) : null}
           </div>
           {shown.length === 0 ? (
             <p className="px-5 py-12 text-center text-sm text-[#6b665a]">{t("nb.empty")}</p>
@@ -309,10 +369,21 @@ export function NotebookPage() {
                   </span>
                 </p>
               </div>
+              <Button
+                size="sm"
+                variant={listening ? "default" : "outline"}
+                className={cn("shrink-0 gap-1.5", listening ? "animate-pulse bg-[#e4002b] text-white hover:bg-[#c40026]" : "border-[#d6cfba] bg-white/70 text-[#1f2a44] hover:bg-white")}
+                aria-pressed={listening}
+                onClick={toggleVoice}
+              >
+                {listening ? <Square className="size-3.5 fill-current" /> : <Mic className="size-4" />}
+                {listening ? t("nb.voiceStop") : t("nb.voice")}
+              </Button>
               <Button size="icon-sm" variant="ghost" className="text-[#6b665a] hover:bg-black/5 hover:text-[#b3261e]" aria-label={t("exp.delete")} onClick={() => void remove(note)}>
                 <Trash2 className="size-4" />
               </Button>
             </div>
+            {voiceError ? <p className="pr-4 pb-2 pl-20 text-xs text-[#b3261e]">{voiceError}</p> : null}
             <div className="mx-4 mb-2 h-0.5 rounded-full bg-[#1f2a44]/15 sm:ml-0" style={{ background: `linear-gradient(90deg, ${color}, transparent)` }} />
 
             <Textarea
