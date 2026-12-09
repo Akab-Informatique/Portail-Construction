@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { desc, eq } from "drizzle-orm";
-import { Check, Loader2, Lock, Mic, NotebookPen, Plus, Search, Send, Square, Trash2 } from "lucide-react";
+import { ArrowDownUp, Check, Filter, Loader2, Lock, Mic, NotebookPen, Plus, Search, Send, Square, Trash2 } from "lucide-react";
 import { db, dbReady, schema } from "../db";
 import { useAuth } from "@/lib/auth";
 import { useI18n } from "@/lib/i18n";
@@ -16,7 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 
 type Note = typeof schema.personal_notes.$inferSelect;
@@ -59,8 +59,10 @@ export function NotebookPage() {
   const [notes, setNotes] = useState<Note[]>([]);
   const [selected, setSelected] = useState<number | null>(null);
   const [query, setQuery] = useState("");
-  const [section, setSection] = useState("all");
-  const [projectFilter, setProjectFilter] = useState("all");
+  // "administrators only" is offered to administrators alone (not while they view the portal as a client)
+  const isAdminUser = Boolean(user?.is_admin) && user?.view_as !== "client";
+  const [filter, setFilter] = useState("all");
+  const [newestFirst, setNewestFirst] = useState(true);
   const [draft, setDraft] = useState<Draft>({ title: "", body: "", project_id: "none" });
   const [state, setState] = useState<"idle" | "saving" | "saved">("idle");
   const [visibilityState, setVisibility] = useState<Visibility>("internal");
@@ -248,34 +250,33 @@ export function NotebookPage() {
     await load();
   }
 
-  // sections: like the tabs of a paper notebook, one per project that has notes, plus the notes with no project
+  // the projects that have notes, for the filter
   const sections = useMemo(() => {
     const ids = [...new Set(notes.map((n) => n.project_id).filter((id): id is number => id !== null))];
     return ids.flatMap((id) => {
       const p = projectOf(id);
-      return p ? [{ key: String(id), label: p.name, color: projectColor(p), n: notes.filter((n) => n.project_id === id).length }] : [];
+      return p ? [{ key: String(id), label: p.name }] : [];
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [notes, projects]);
-  const loose = notes.filter((n) => n.project_id === null).length;
 
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return notes
-      .filter((n) => section === "all" || (section === "none" ? n.project_id === null : String(n.project_id) === section))
-      .filter((n) => section !== "all" || projectFilter === "all" || String(n.project_id) === projectFilter)
-      .filter((n) => !q || `${n.title} ${n.body}`.toLowerCase().includes(q));
-  }, [notes, query, section, projectFilter]);
+    const matches = (n: Note) => {
+      if (filter === "all") return true;
+      if (filter === "none") return n.project_id === null;
+      if (filter === "private") return !n.shared_note_id;
+      if (filter.startsWith("p:")) return String(n.project_id) === filter.slice(2);
+      return Boolean(n.shared_note_id) && (n.shared_visibility || "internal") === filter;
+    };
+    const rows = notes.filter(matches).filter((n) => !q || `${n.title} ${n.body}`.toLowerCase().includes(q));
+    // by last change, newest first unless the order is flipped
+    return rows.sort((a, b) => (newestFirst ? 1 : -1) * (b.updated_on < a.updated_on ? -1 : b.updated_on > a.updated_on ? 1 : b.id - a.id));
+  }, [notes, query, filter, newestFirst]);
 
   const project = projectOf(draft.project_id === "none" ? null : Number(draft.project_id));
   const color = project ? projectColor(project) : "#e4002b";
   const stampLabel = note ? new Intl.DateTimeFormat(locale === "fr" ? "fr-CA" : "en-CA", { dateStyle: "full", timeStyle: "short" }).format(new Date(note.created_on)) : "";
-
-  const tabs = [
-    { key: "all", label: t("nb.tab.project"), color: "#8a8577", n: notes.length },
-    { key: "none", label: t("nb.general"), color: "#6b7280", n: loose },
-    ...sections,
-  ];
 
   return (
     <div>
@@ -296,23 +297,45 @@ export function NotebookPage() {
         }
       />
 
-      {/* section tabs, like the coloured tabs of a notebook */}
-      <div className="flex flex-wrap items-end gap-1 px-2">
-        {tabs.map((tab) => (
-          <button
-            key={tab.key}
-            type="button"
-            onClick={() => setSection(tab.key)}
-            className={cn(
-              "flex items-center gap-2 rounded-t-lg border border-b-0 px-4 py-2 text-sm font-medium transition-all",
-              section === tab.key ? "translate-y-px bg-[#fbfaf5] text-[#1f2a44] shadow-sm" : "bg-muted/50 text-muted-foreground hover:bg-muted",
-            )}
-            style={{ boxShadow: `inset 0 3px 0 ${tab.color}` }}
-          >
-            <span className="max-w-44 truncate">{tab.label}</span>
-            <span className="text-[10px] tabular-nums opacity-70">{tab.n}</span>
-          </button>
-        ))}
+      {/* a single tab; the filter and the order sit beside it */}
+      <div className="flex flex-wrap items-end gap-2 px-2">
+        <div className="flex items-center gap-2 rounded-t-lg border border-b-0 bg-[#fbfaf5] px-4 py-2 text-sm font-medium text-[#1f2a44] shadow-sm" style={{ boxShadow: "inset 0 3px 0 #8a8577" }}>
+          <span>{t("nav.notebook")}</span>
+          <span className="text-[10px] tabular-nums opacity-70">{shown.length}</span>
+        </div>
+        <div className="ml-auto flex flex-wrap items-center gap-2 pb-1.5">
+          <Select value={filter} onValueChange={setFilter}>
+            <SelectTrigger className="h-9 w-56 gap-2" aria-label={t("nb.filter")}>
+              <Filter className="size-4 shrink-0" />
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">{t("nb.filter.all")}</SelectItem>
+              <SelectItem value="none">{t("nb.noProject")}</SelectItem>
+              <SelectGroup>
+                <SelectLabel>{t("nb.sharing")}</SelectLabel>
+                <SelectItem value="private">{t("nb.badge.private")}</SelectItem>
+                <SelectItem value="internal">{t("nb.vis.internal")}</SelectItem>
+                <SelectItem value="everyone">{t("nb.vis.everyone")}</SelectItem>
+                {isAdminUser ? <SelectItem value="admin">{t("nb.vis.admin")}</SelectItem> : null}
+              </SelectGroup>
+              {sections.length > 0 ? (
+                <SelectGroup>
+                  <SelectLabel>{t("nb.project")}</SelectLabel>
+                  {sections.map((s) => (
+                    <SelectItem key={s.key} value={`p:${s.key}`}>
+                      {s.label}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              ) : null}
+            </SelectContent>
+          </Select>
+          <Button variant="outline" size="sm" className="h-9 gap-1.5" onClick={() => setNewestFirst((v) => !v)}>
+            <ArrowDownUp className="size-4" />
+            {newestFirst ? t("nb.sort.newest") : t("nb.sort.oldest")}
+          </Button>
+        </div>
       </div>
 
       <div className="grid overflow-hidden rounded-2xl rounded-tl-none border bg-[#fbfaf5] text-[#1f2a44] shadow-lg lg:grid-cols-[250px_minmax(0,1fr)]">
@@ -321,21 +344,6 @@ export function NotebookPage() {
           <div className="relative border-b border-[#ddd6c2] p-3">
             <Search className="pointer-events-none absolute top-5.5 left-6 size-4 text-[#8a8577]" />
             <Input className="h-9 border-[#d6cfba] bg-white/70 pl-9 dark:bg-white/70 text-[#1f2a44] placeholder:text-[#8a8577]" value={query} placeholder={t("nb.search")} onChange={(e) => setQuery(e.target.value)} />
-            {section === "all" && sections.length > 0 ? (
-              <Select value={projectFilter} onValueChange={setProjectFilter}>
-                <SelectTrigger className="mt-2 h-9 w-full border-[#d6cfba] bg-white/70 text-[#1f2a44] dark:bg-white/70">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">{t("nb.allProjects")}</SelectItem>
-                  {sections.map((s) => (
-                    <SelectItem key={s.key} value={s.key}>
-                      {s.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            ) : null}
           </div>
           {shown.length === 0 ? (
             <p className="px-5 py-12 text-center text-sm text-[#6b665a]">{t("nb.empty")}</p>
@@ -353,7 +361,7 @@ export function NotebookPage() {
                       <span className="block truncate text-sm font-semibold">{n.title.trim() || t("nb.untitled")}</span>
                       <span className="mt-0.5 flex items-center gap-1.5 text-[11px] text-[#6b665a]">
                         <span>{formatDateTime(n.updated_on, locale)}</span>
-                        {p && section === "all" ? <span className="size-2 shrink-0 rounded-full" style={{ background: projectColor(p) }} title={p.name} /> : null}
+                        {p ? <span className="size-2 shrink-0 rounded-full" style={{ background: projectColor(p) }} title={p.name} /> : null}
                         <ShareBadge shared={Boolean(n.shared_note_id)} visibility={n.shared_visibility} />
 
                       </span>
@@ -457,7 +465,7 @@ export function NotebookPage() {
                       </SelectTrigger>
                       <SelectContent>
                         <SelectItem value="private">{t("nb.vis.private")}</SelectItem>
-                        {VISIBILITIES.map((v) => (
+                        {VISIBILITIES.filter((v) => v !== "admin" || isAdminUser || visibilityState === "admin").map((v) => (
                           <SelectItem key={v} value={v}>
                             {t(`nb.vis.${v}` as MessageKey)}
                           </SelectItem>
