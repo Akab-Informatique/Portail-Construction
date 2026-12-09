@@ -13,6 +13,7 @@ import { visibleProjectModules } from "@/lib/permissions";
 import { isProjectSection, projectSectionPath } from "@/lib/project-nav";
 import { useI18n } from "@/lib/i18n";
 import { syncAutoNotes } from "@/lib/task-activity";
+import { syncProjectPhase } from "@/lib/phase-sync";
 import type { Client, ModuleId, Project, User } from "@/lib/types";
 import { PageHeader } from "@/components/PageHeader";
 import { EmptyState } from "@/components/EmptyState";
@@ -105,6 +106,15 @@ export function ProjectDetailPage() {
     if (project && isAdminUser) void syncAutoNotes(project, t as never, locale).catch(() => 0);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [project?.id, isAdminUser]);
+
+  // The phase follows the schedule: checked when the project opens and each time another section is shown.
+  useEffect(() => {
+    if (!project || user?.user_type === "external") return;
+    void syncProjectPhase(project, t as never)
+      .then((next) => next && setProject((cur) => (cur ? { ...cur, phase: next, phase_manual: 0, phase_manual_key: null } : cur)))
+      .catch(() => 0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [project?.id, section]);
 
   const allowed = useMemo(() => visibleProjectModules(user, permissions, id), [user, permissions, id]);
   useEffect(() => {

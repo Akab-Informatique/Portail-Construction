@@ -87,6 +87,10 @@ export const projects = pgTable("projects", {
   color: text("color"),
   /** 1 = visible to the client's users; 0 = only FRX staff see it (a new project starts unpublished). */
   published: integer("published").notNull().default(1),
+  /** 1 = the phase was chosen by hand and holds until the schedule reaches its next phase; 0 = it follows the schedule. */
+  phase_manual: integer("phase_manual").notNull().default(0),
+  /** The schedule phase (project_tasks id) that was current when the phase was chosen by hand. */
+  phase_manual_key: text("phase_manual_key"),
   created_at: timestamp("created_at").default(sql`now()`).notNull(),
 });
 

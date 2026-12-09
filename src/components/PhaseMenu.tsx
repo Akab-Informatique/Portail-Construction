@@ -1,9 +1,8 @@
 import { useState, type ReactNode } from "react";
-import { eq } from "drizzle-orm";
 import { Check, ChevronDown, Minus, Plus } from "lucide-react";
-import { db, schema } from "../db";
 import { useI18n } from "@/lib/i18n";
 import { addPhase, hidePhase, usePhases } from "@/lib/phases";
+import { followSchedule, setPhaseByHand } from "@/lib/phase-sync";
 import { toneFor } from "@/components/StatusBadge";
 import type { Project } from "@/lib/types";
 import { Badge } from "@/components/ui/badge";
@@ -28,7 +27,12 @@ export function PhaseMenu({ project, canEdit, onChanged, children }: { project: 
 
   async function pick(value: string) {
     if (value === project.phase) return;
-    await db.update(schema.projects).set({ phase: value }).where(eq(schema.projects.id, project.id));
+    await setPhaseByHand(project, value);
+    onChanged();
+  }
+
+  async function auto() {
+    await followSchedule(project, t as never);
     onChanged();
   }
 
@@ -50,10 +54,18 @@ export function PhaseMenu({ project, canEdit, onChanged, children }: { project: 
       <DropdownMenu>
         <DropdownMenuTrigger asChild>{children}</DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="w-64">
+          <DropdownMenuItem onSelect={() => void auto()} className="items-start">
+            <Check className={cn("mt-0.5 size-4", project.phase_manual === 1 ? "opacity-0" : "opacity-100")} />
+            <span className="flex flex-col">
+              <span>{t("ph.auto")}</span>
+              <span className="text-[11px] text-muted-foreground">{t("ph.autoHint")}</span>
+            </span>
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
           {choices(project.phase).map((p) => (
             <div key={p.value} className="flex items-center gap-1">
               <DropdownMenuItem className="flex-1" onSelect={() => void pick(p.value)}>
-                <Check className={cn("size-4", p.value === project.phase ? "opacity-100" : "opacity-0")} />
+                <Check className={cn("size-4", project.phase_manual === 1 && p.value === project.phase ? "opacity-100" : "opacity-0")} />
                 <span className="truncate">{p.label}</span>
               </DropdownMenuItem>
               {p.value !== project.phase ? (

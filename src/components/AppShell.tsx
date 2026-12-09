@@ -1,4 +1,5 @@
-import { createContext, Suspense, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { syncAllPhases } from "@/lib/phase-sync";
 import { ChangeNotifications } from "@/components/ChangeNotifications";
 import { InstallAppButton } from "@/components/InstallAppButton";
 import { Logo } from "@/components/Logo";
@@ -619,6 +620,15 @@ export function AppShell() {
   useEffect(() => {
     setOpen(false);
   }, [location.pathname]);
+
+  // Staff: every running project's phase follows its schedule (checked at most every two minutes while moving around).
+  const lastPhaseSync = useRef(0);
+  useEffect(() => {
+    if (!realUser || realUser.user_type === "external" || Date.now() - lastPhaseSync.current < 120000) return;
+    lastPhaseSync.current = Date.now();
+    void syncAllPhases(t as never).catch(() => 0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [realUser?.id, location.pathname]);
 
   // Tables with many columns (projects, billing) use the full width so they do not need a horizontal scrollbar.
   const wideLayout =

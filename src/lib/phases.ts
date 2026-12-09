@@ -64,6 +64,11 @@ export function usePhases() {
   };
 }
 
+/** Every phase there is (hidden ones included), for code that is not a component. */
+export async function loadPhases(t: Translate) {
+  return { phases: merge(await readRows().catch(() => []), t) };
+}
+
 /** For code that is not a component (reports): the label of any phase, added ones included. */
 export async function phaseLabeler(t: Translate) {
   return labeller(merge(await readRows().catch(() => []), t));

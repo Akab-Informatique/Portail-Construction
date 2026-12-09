@@ -68,6 +68,9 @@ export type Project = {
   color: string | null;
   /** 1 = visible to the client; 0 = unpublished (staff only). */
   published: number;
+  /** 1 = the phase was set by hand and holds until the schedule reaches its next phase. */
+  phase_manual?: number;
+  phase_manual_key?: string | null;
   created_at: Date;
   /** Added by withProjectMoney: real cost kept apart (budget = accepted quotes, spent = paid invoices). */
   cost?: number;
