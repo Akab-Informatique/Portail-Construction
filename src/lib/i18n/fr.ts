@@ -742,6 +742,8 @@ export const fr: Record<MessageKey, string> = {
   "nb.filter.all": "Toutes les notes",
   "nb.sort.newest": "Plus récentes d'abord",
   "nb.sort.oldest": "Plus anciennes d'abord",
+  "nb.voiceNoMic": "Aucun microphone trouvé. Branches-en un ou vérifie le réglage du microphone du navigateur.",
+  "nb.voiceNetwork": "La reconnaissance vocale n'a pas pu joindre son service. Vérifie la connexion, ou utilise Chrome ou Edge.",
   "nb.tab.project": "Notes de projet",
   "nb.voice": "Dicter",
   "nb.voiceStop": "Arrêter la dictée",

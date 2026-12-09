@@ -740,6 +740,8 @@ export const en = {
   "nb.filter.all": "All notes",
   "nb.sort.newest": "Newest first",
   "nb.sort.oldest": "Oldest first",
+  "nb.voiceNoMic": "No microphone was found. Plug one in or check the browser's microphone setting.",
+  "nb.voiceNetwork": "Voice recognition could not reach its service. Check the connection, or use Chrome or Edge.",
   "nb.tab.project": "Project notes",
   "nb.voice": "Dictate",
   "nb.voiceStop": "Stop dictation",

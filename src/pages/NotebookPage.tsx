@@ -173,6 +173,8 @@ export function NotebookPage() {
     };
     rec.onerror = (e: { error: string }) => {
       if (e.error === "not-allowed" || e.error === "service-not-allowed") setVoiceError(t("nb.voiceDenied"));
+      else if (e.error === "audio-capture") setVoiceError(t("nb.voiceNoMic"));
+      else if (e.error === "network") setVoiceError(t("nb.voiceNetwork"));
     };
     rec.onend = () => {
       recognition.current = null;
