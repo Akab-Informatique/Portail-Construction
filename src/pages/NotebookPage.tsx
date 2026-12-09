@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { desc, eq } from "drizzle-orm";
-import { Check, Loader2, Lock, Mic, NotebookPen, Plus, Search, Send, Square, Trash2, Undo2 } from "lucide-react";
+import { Check, Loader2, Lock, Mic, NotebookPen, Plus, Search, Send, Square, Trash2 } from "lucide-react";
 import { db, dbReady, schema } from "../db";
 import { useAuth } from "@/lib/auth";
 import { useI18n } from "@/lib/i18n";
@@ -30,6 +30,24 @@ const SAVE_DELAY = 700;
 const stamp = () => new Date().toISOString();
 const draftValues = (d: Draft) => ({ title: d.title, body: d.body, project_id: d.project_id === "none" ? null : Number(d.project_id), updated_on: stamp() });
 
+/** Says at a glance whether a page stays in the notebook (private) or has been sent to its project. */
+function ShareBadge({ shared, visibility }: { shared: boolean; visibility: string | null }) {
+  const { t } = useI18n();
+  return shared ? (
+    <span
+      className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-100 px-1.5 py-px text-[10px] font-medium text-emerald-800"
+      title={t(`nb.vis.${visibility || "internal"}` as MessageKey)}
+    >
+      <Send className="size-2.5" />
+      {t("nb.badge.shared")}
+    </span>
+  ) : (
+    <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#e6e1d1] px-1.5 py-px text-[10px] font-medium text-[#6b665a]">
+      <Lock className="size-2.5" />
+      {t("nb.badge.private")}
+    </span>
+  );
+}
 /**
  * Each employee's private notebook: notes with photos and files, optionally tied to a project. A note tied to a
  * project can be sent to that project's notes and shown there as internal, site (visible to the client) or admin only.
@@ -45,7 +63,8 @@ export function NotebookPage() {
   const [projectFilter, setProjectFilter] = useState("all");
   const [draft, setDraft] = useState<Draft>({ title: "", body: "", project_id: "none" });
   const [state, setState] = useState<"idle" | "saving" | "saved">("idle");
-  const [visibility, setVisibility] = useState<Visibility>("internal");
+  const [visibilityState, setVisibility] = useState<Visibility>("internal");
+  const [shareError, setShareError] = useState("");
   const [sending, setSending] = useState(false);
   const dirty = useRef(false);
   const timer = useRef<number | undefined>(undefined);
@@ -197,8 +216,10 @@ export function NotebookPage() {
     setSelected(rows?.[0]?.id ?? null);
   }
 
-  async function sendToProject() {
+  async function sendToProject(visibility: Visibility = visibilityState) {
     if (!note || !user || draft.project_id === "none") return;
+    if (!projectNoteText(draft)) return setShareError(t("nb.shareEmpty"));
+    setShareError("");
     setSending(true);
     try {
       const projectId = Number(draft.project_id);
@@ -333,7 +354,8 @@ export function NotebookPage() {
                       <span className="mt-0.5 flex items-center gap-1.5 text-[11px] text-[#6b665a]">
                         <span>{formatDateTime(n.updated_on, locale)}</span>
                         {p && section === "all" ? <span className="size-2 shrink-0 rounded-full" style={{ background: projectColor(p) }} title={p.name} /> : null}
-                        {n.shared_note_id ? <Send className="size-3" aria-label={t("nb.inProject")} /> : null}
+                        <ShareBadge shared={Boolean(n.shared_note_id)} visibility={n.shared_visibility} />
+
                       </span>
                     </button>
                   </li>
@@ -363,6 +385,7 @@ export function NotebookPage() {
                 />
                 <p className="mt-1 flex items-center gap-2 text-xs text-[#6b665a]">
                   <span className="capitalize">{stampLabel}</span>
+                  <ShareBadge shared={Boolean(note.shared_note_id)} visibility={note.shared_visibility} />
                   <span className="flex items-center gap-1">
                     {state === "saving" ? <Loader2 className="size-3 animate-spin" /> : state === "saved" ? <Check className="size-3" /> : null}
                     {state === "saving" ? t("nb.saving") : state === "saved" ? t("nb.saved") : null}
@@ -420,16 +443,20 @@ export function NotebookPage() {
 
                 {draft.project_id !== "none" ? (
                   <div className="w-full max-w-xs space-y-1.5">
-                    <Label className="text-[11px] uppercase tracking-wider text-[#6b665a]">{t("nb.sendAs")}</Label>
-                    <Select value={visibility} onValueChange={(v) => {
+                    <Label className="text-[11px] uppercase tracking-wider text-[#6b665a]">{t("nb.sharing")}</Label>
+                    <Select value={note.shared_note_id ? visibilityState : "private"} disabled={sending} onValueChange={(v) => {
+                      setShareError("");
+                      if (v === "private") return void unlink();
                       setVisibility(v as Visibility);
-                      // already sent: who can read it changes in the project at once
-                      if (note.shared_note_id) void pushToProjectNote(note, draft, v).then(() => db.update(schema.personal_notes).set({ shared_visibility: v }).where(eq(schema.personal_notes.id, note.id)));
+                      // not shared yet: sharing sends it to the project; already shared: who can read it changes at once
+                      if (!note.shared_note_id) return void sendToProject(v as Visibility);
+                      void pushToProjectNote(note, draft, v).then(() => db.update(schema.personal_notes).set({ shared_visibility: v }).where(eq(schema.personal_notes.id, note.id)));
                     }}>
                       <SelectTrigger className="w-full bg-white/80 dark:bg-white/80 dark:hover:bg-white/90">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
+                        <SelectItem value="private">{t("nb.vis.private")}</SelectItem>
                         {VISIBILITIES.map((v) => (
                           <SelectItem key={v} value={v}>
                             {t(`nb.vis.${v}` as MessageKey)}
@@ -440,21 +467,14 @@ export function NotebookPage() {
                   </div>
                 ) : null}
 
-                {draft.project_id !== "none" ? (
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Button onClick={() => void sendToProject()} disabled={sending || !projectNoteText(draft)}>
-                      {sending ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
-                      {note.shared_note_id ? t("nb.update") : t("nb.send")}
-                    </Button>
-                    {note.shared_note_id ? (
-                      <Button variant="outline" className="bg-white/80" onClick={() => void unlink()}>
-                        <Undo2 className="size-4" />
-                        {t("nb.unlink")}
-                      </Button>
-                    ) : null}
-                  </div>
+                {note.shared_note_id ? (
+                  <Button onClick={() => void sendToProject()} disabled={sending || !projectNoteText(draft)}>
+                    {sending ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
+                    {t("nb.update")}
+                  </Button>
                 ) : null}
               </div>
+              <p className="text-xs text-[#6b665a]">{shareError ? <span className="text-[#b3261e]">{shareError}</span> : draft.project_id === "none" ? t("nb.shareNeedsProject") : note.shared_note_id ? t("nb.shareHintShared") : t("nb.shareHintPrivate")}</p>
             </div>
           </section>
         ) : (
