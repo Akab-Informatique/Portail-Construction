@@ -752,6 +752,7 @@ export const en = {
   "ph.auto": "Follow the schedule",
   "ph.autoHint": "The phase changes by itself as the schedule moves on. A phase chosen below holds until the next schedule phase starts.",
   "ph.manualBadge": "Set by hand until the schedule moves on",
+  "sch.confirmDone": "Do you really want to mark this task as done?\n\n{name}",
   "nb.tab.project": "Project notes",
   "nb.voice": "Dictate",
   "nb.voiceStop": "Stop dictation",

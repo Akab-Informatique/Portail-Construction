@@ -754,6 +754,7 @@ export const fr: Record<MessageKey, string> = {
   "ph.auto": "Suivre l'échéancier",
   "ph.autoHint": "La phase change toute seule selon l'avancement de l'échéancier. Une phase choisie ci-dessous tient jusqu'au début de la prochaine phase de l'échéancier.",
   "ph.manualBadge": "Choisie à la main jusqu'à ce que l'échéancier avance",
+  "sch.confirmDone": "Souhaitez-vous vraiment marquer cette tâche comme terminée?\n\n{name}",
   "nb.tab.project": "Notes de projet",
   "nb.voice": "Dicter",
   "nb.voiceStop": "Arrêter la dictée",

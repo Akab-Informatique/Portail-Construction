@@ -304,6 +304,8 @@ export function ProjectSchedule({ project, people }: SectionProps) {
       setNotice(t("sch.cannotClose", { names: waiting.map((b) => b.title).join(", ") }));
       return;
     }
+    // The circle is easy to hit by accident on a phone or tablet: ask before closing a task.
+    if (closing && !window.confirm(t("sch.confirmDone", { name: task.title }))) return;
     setNotice(null);
     await db.update(schema.project_tasks).set({ status: closing ? "completed" : "in_progress", updated_on: todayISO() }).where(eq(schema.project_tasks.id, task.id));
     await load();
