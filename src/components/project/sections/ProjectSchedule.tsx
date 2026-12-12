@@ -764,6 +764,7 @@ export function ProjectSchedule({ project, people }: SectionProps) {
           people={people}
           onOpen={setDetailId}
           onEdit={viewer ? undefined : setOpenId}
+          onDelete={viewer ? undefined : (task) => void removeTask(task)}
           readOnly={viewer}
           onAdd={(kind, parentId) => {
             setAddPreset({ kind, parentId });

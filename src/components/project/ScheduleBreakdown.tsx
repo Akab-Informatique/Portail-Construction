@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { eq } from "drizzle-orm";
-import { ArrowDown, ArrowUp, FileOutput, Loader2, Pencil, Plus, PlusCircle } from "lucide-react";
+import { ArrowDown, ArrowUp, FileOutput, Loader2, Pencil, Plus, PlusCircle, Trash2 } from "lucide-react";
 import { db, schema } from "../../db";
 import { useI18n } from "@/lib/i18n";
 import type { MessageKey } from "@/lib/i18n/en";
@@ -29,6 +29,7 @@ export function ScheduleBreakdown({
   people,
   onOpen,
   onEdit,
+  onDelete,
   onAdd,
   onChanged,
   readOnly = false,
@@ -42,6 +43,8 @@ export function ScheduleBreakdown({
   onOpen: (id: number) => void;
   /** Opens the editor of a row directly (the pencil). */
   onEdit?: (id: number) => void;
+  /** Deletes a task or a break straight from its row (the trash); a phase is not deleted from here. */
+  onDelete?: (task: Task) => void;
   /** Ask for a new phase (kind "phase") or a task under a phase. */
   onAdd: (kind: "phase" | "task", parentId: number | null) => void;
   onChanged: () => void;
@@ -201,6 +204,11 @@ export function ScheduleBreakdown({
                         <Pencil className="size-4" />
                       </button>
                     ) : null}
+                    {onDelete && !isPhase ? (
+                      <button type="button" aria-label={t("sch.delete")} className="rounded p-1.5 text-muted-foreground hover:bg-foreground/10 hover:text-destructive" onClick={() => onDelete(row.task)}>
+                        <Trash2 className="size-4" />
+                      </button>
+                    ) : null}
                     {isPhase ? (
                       <button type="button" aria-label={t("wbs.addTask")} className="rounded p-1.5 hover:bg-foreground/10" onClick={() => onAdd("task", row.task.id)}>
                         <Plus className="size-4" />
@@ -276,6 +284,11 @@ export function ScheduleBreakdown({
                         {onEdit ? (
                           <button type="button" title={t("sch.modify")} aria-label={t("sch.modify")} className="rounded p-1 hover:bg-foreground/10" onClick={() => onEdit(row.task.id)}>
                             <Pencil className="size-3.5" />
+                          </button>
+                        ) : null}
+                        {onDelete && !isPhase ? (
+                          <button type="button" title={t("sch.delete")} aria-label={t("sch.delete")} className="rounded p-1 text-muted-foreground hover:bg-foreground/10 hover:text-destructive" onClick={() => onDelete(row.task)}>
+                            <Trash2 className="size-3.5" />
                           </button>
                         ) : null}
                         {isPhase ? (

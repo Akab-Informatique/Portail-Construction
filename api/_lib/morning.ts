@@ -46,11 +46,24 @@ export async function outlookEvents(mailbox: string, from: string, to: string): 
   if (!cfg.tenant_id || !cfg.client_id || !cfg.client_secret) return { error: "notConfigured" };
   try {
     const token = await getGraphToken({ ...cfg, site_url: cfg.site_url || "configured" });
-    const url = `${GRAPH}/users/${encodeURIComponent(mailbox)}/calendarView?startDateTime=${from}T00:00:00&endDateTime=${addDays(to, 1)}T00:00:00&$top=200&$orderby=start/dateTime&$select=id,subject,start,end,isAllDay,location,isCancelled`;
-    const res = await fetch(url, { headers: { Authorization: `Bearer ${token}`, Prefer: `outlook.timezone="${ZONE}"` } });
-    const json = (await res.json().catch(() => ({}))) as { value?: Record<string, any>[]; error?: { message?: string; code?: string } };
-    if (!res.ok) return { error: json.error?.message || json.error?.code || `Graph ${res.status}` };
-    const events = (json.value ?? [])
+    // The window is read a day wider on each side (Graph reads the two bounds as UTC) and trimmed to the asked days below.
+    let url: string | undefined = `${GRAPH}/users/${encodeURIComponent(mailbox)}/calendarView?startDateTime=${addDays(from, -1)}T00:00:00Z&endDateTime=${addDays(to, 2)}T00:00:00Z&$top=200&$orderby=start/dateTime&$select=id,subject,start,end,isAllDay,location,isCancelled`;
+    const rows: Record<string, any>[] = [];
+    for (let page = 0; url && page < 10; page++) {
+      const res = await fetch(url, { headers: { Authorization: `Bearer ${token}`, Prefer: `outlook.timezone="${ZONE}"` } });
+      const json = (await res.json().catch(() => ({}))) as { value?: Record<string, any>[]; "@odata.nextLink"?: string; error?: { message?: string; code?: string } };
+      if (!res.ok) {
+        const code = json.error?.code ?? "";
+        const message = json.error?.message || code || `Graph ${res.status}`;
+        // Say what to fix rather than Microsoft's wording: the app lacks the calendar permission, or the address has no mailbox.
+        if (res.status === 401 || res.status === 403 || /AccessDenied|RequestDenied|ApplicationAccessPolicy/i.test(code)) return { error: "permission" };
+        if (res.status === 404 || /InvalidUser|MailboxNotEnabled|MailboxNotSupported|ResourceNotFound|ItemNotFound/i.test(code) || /mailbox/i.test(message)) return { error: "mailbox" };
+        return { error: message };
+      }
+      rows.push(...(json.value ?? []));
+      url = json["@odata.nextLink"];
+    }
+    const events = rows
       .filter((e) => !e.isCancelled)
       .map((e) => {
         const allDay = Boolean(e.isAllDay);
@@ -59,7 +72,8 @@ export async function outlookEvents(mailbox: string, from: string, to: string): 
         // An all-day event ends at midnight of the next day: show the last day it covers.
         if (allDay && end) end = `${addDays(end.slice(0, 10), -1)}T00:00`;
         return { id: String(e.id), title: String(e.subject || ""), start, end, allDay, location: String(e.location?.displayName ?? "") };
-      });
+      })
+      .filter((e) => e.start.slice(0, 10) <= to && (e.end || e.start).slice(0, 10) >= from);
     return { events };
   } catch (err) {
     return { error: err instanceof Error ? err.message : "failed" };

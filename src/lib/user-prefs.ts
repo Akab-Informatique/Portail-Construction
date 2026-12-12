@@ -32,3 +32,9 @@ export async function personalCall(body: Record<string, unknown>): Promise<Perso
     return { local: true };
   }
 }
+
+/** What the server said when it could not read Outlook, in words someone can act on (the codes come from api/_lib/morning.ts). */
+export function outlookErrorText(code: string, t: (key: never, vars?: Record<string, string | number>) => string): string {
+  const known: Record<string, string> = { permission: "o365.err.permission", mailbox: "o365.err.mailbox", notConfigured: "o365.err.notConfigured", noMailbox: "o365.err.noMailbox" };
+  return known[code] ? t(known[code] as never) : code;
+}

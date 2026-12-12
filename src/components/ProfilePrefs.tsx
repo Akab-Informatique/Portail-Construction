@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Loader2, Mail, CalendarCheck } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { useI18n } from "@/lib/i18n";
-import { loadPrefs, NO_PREFS, personalCall, savePrefs, type UserPrefs } from "@/lib/user-prefs";
+import { loadPrefs, NO_PREFS, outlookErrorText, personalCall, savePrefs, type UserPrefs } from "@/lib/user-prefs";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
@@ -43,7 +43,7 @@ export function ProfilePrefs() {
     const result = await personalCall({ action: "calendar_test" });
     setBusy(null);
     if (result.local) return setNote({ where: "o365", text: t("profile.o365Local") });
-    if (result.error) return setNote({ where: "o365", text: t("profile.o365Fail", { m: say(result.error) }), bad: true });
+    if (result.error) return setNote({ where: "o365", text: t("profile.o365Fail", { m: outlookErrorText(result.error, t as never) }), bad: true });
     setNote({ where: "o365", text: t("profile.o365Ok", { n: result.events?.length ?? 0 }) });
   }
 

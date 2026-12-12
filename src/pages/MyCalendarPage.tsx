@@ -8,7 +8,7 @@ import { useI18n } from "@/lib/i18n";
 import { useWorkspace } from "@/lib/workspace";
 import { formatDate, todayISO } from "@/lib/format";
 import { projectColor } from "@/lib/project-colors";
-import { loadPrefs, personalCall, type OutlookEvent } from "@/lib/user-prefs";
+import { loadPrefs, outlookErrorText, personalCall, type OutlookEvent } from "@/lib/user-prefs";
 import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -191,7 +191,7 @@ export function MyCalendarPage() {
           </Link>
         </p>
       ) : null}
-      {outlookError ? <p className="mb-4 rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm">{t("cal.outlookError", { m: outlookError })}</p> : null}
+      {outlookError ? <p className="mb-4 rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm">{t("cal.outlookError", { m: outlookErrorText(outlookError, t as never) })}</p> : null}
 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
         <Card className="gap-0 overflow-hidden p-0">
