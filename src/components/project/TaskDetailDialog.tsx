@@ -32,6 +32,7 @@ export function TaskDetailDialog({
   deps,
   people,
   viewer,
+  locked = false,
   onClose,
   onEdit,
   onNavigate,
@@ -42,6 +43,8 @@ export function TaskDetailDialog({
   deps: Dep[];
   people: Person[];
   viewer: boolean;
+  /** An archived project: everything can be read, nothing edited. */
+  locked?: boolean;
   onClose: () => void;
   onEdit: (id: number) => void;
   onNavigate: (id: number) => void;
@@ -102,7 +105,7 @@ export function TaskDetailDialog({
                 {phase ? <span>· {phase.title}</span> : null}
               </DialogDescription>
             </div>
-            {!viewer ? (
+            {!viewer && !locked ? (
               <Button size="sm" onClick={() => onEdit(task.id)}>
                 <Pencil className="size-4" />
                 {t("sch.modify")}

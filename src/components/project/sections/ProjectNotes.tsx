@@ -19,6 +19,7 @@ import { Card } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { useCanAct } from "@/lib/client-rights";
+import { useArchived } from "@/lib/project-archive";
 import type { SectionProps } from "./types";
 
 type Note = typeof schema.project_notes.$inferSelect;
@@ -49,7 +50,9 @@ export function ProjectNotes({ project, people, members }: SectionProps) {
   // A client account reads the notes shared with it and comments on them; it cannot write notes.
   const viewer = user?.user_type === "external" || user?.view_as === "client";
   // A client comments only when its pages and actions let it (Interact on Notes).
-  const canComment = useCanAct("notes", "create");
+  const archived = useArchived();
+  const canComment = useCanAct("notes", "create") && !archived;
+  const locked = viewer || archived;
   const [clientUserIds, setClientUserIds] = useState<number[]>([]);
   const [comments, setComments] = useState<Record<number, Comment[]>>({});
   const [drafts, setDrafts] = useState<Record<number, string>>({});
@@ -173,9 +176,9 @@ export function ProjectNotes({ project, people, members }: SectionProps) {
   const shown = visible.filter((n) => (filter === "auto" ? n.auto === 1 : filter === "all" || n.visibility === filter));
 
   return (
-    <div className={cn("grid gap-5", !viewer && "lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)]")}>
+    <div className={cn("grid gap-5", !locked && "lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)]")}>
       {/* composer */}
-      {viewer ? null : (
+      {locked ? null : (
       <Card className="h-fit gap-4 p-5 lg:sticky lg:top-36">
         <Textarea rows={5} value={body} placeholder={t("note.placeholder")} onChange={(e) => setBody(e.target.value)} />
 
@@ -267,12 +270,12 @@ export function ProjectNotes({ project, people, members }: SectionProps) {
                         {n.visibility === "everyone" ? <Eye className="size-3" /> : <EyeOff className="size-3" />}
                         {n.visibility === "admin" ? t("note.vis.admin") : t(`note.vis.${n.visibility === "everyone" ? "everyone" : "internal"}`)}
                       </span>
-                      {!viewer && (mine || isAdmin) && n.auto === 0 ? (
+                      {!locked && (mine || isAdmin) && n.auto === 0 ? (
                         <Button size="icon-sm" variant="ghost" aria-label={t("note.edit")} title={t("note.edit")} onClick={() => setEditing({ id: n.id, body: n.body, visibility: n.visibility })}>
                           <Pencil className="size-4" />
                         </Button>
                       ) : null}
-                      {!viewer && (mine || isAdmin) ? (
+                      {!locked && (mine || isAdmin) ? (
                         <Button
                           size="icon-sm"
                           variant="ghost"
@@ -312,7 +315,7 @@ export function ProjectNotes({ project, people, members }: SectionProps) {
                     ) : (
                       <p className="whitespace-pre-wrap text-sm leading-relaxed">{n.body}</p>
                     )}
-                    {fileCount[n.id] || (!viewer && (mine || isAdmin) && n.auto === 0) ? <Attachments projectId={project.id} owner="note" ownerId={n.id} canEdit={!viewer && (mine || isAdmin)} onChange={() => void load()} /> : null}
+                    {fileCount[n.id] || (!viewer && (mine || isAdmin) && n.auto === 0) ? <Attachments projectId={project.id} owner="note" ownerId={n.id} canEdit={!locked && (mine || isAdmin)} onChange={() => void load()} /> : null}
                     <div className="space-y-2 border-t pt-3">
                       {(comments[n.id] ?? []).map((c) => (
                         <div key={c.id} className="flex gap-2.5">

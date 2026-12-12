@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { eq } from "drizzle-orm";
-import { FolderKanban, Pencil, Trash2, Users } from "lucide-react";
+import { Archive, FolderKanban, Pencil, RotateCcw, Trash2, Users } from "lucide-react";
 import { deleteProjectCascade } from "@/lib/delete-client";
 import { sendProjectAccessEmails } from "@/lib/project-access-mail";
 import { ProjectTeamDialog } from "@/components/project/ProjectTeamDialog";
@@ -14,6 +14,7 @@ import { isProjectSection, projectSectionPath } from "@/lib/project-nav";
 import { useI18n } from "@/lib/i18n";
 import { syncAutoNotes } from "@/lib/task-activity";
 import { syncProjectPhase } from "@/lib/phase-sync";
+import { ArchiveContext, isArchived } from "@/lib/project-archive";
 import type { Client, ModuleId, Project, User } from "@/lib/types";
 import { PageHeader } from "@/components/PageHeader";
 import { EmptyState } from "@/components/EmptyState";
@@ -103,7 +104,7 @@ export function ProjectDetailPage() {
   const isAdminUser = Boolean(user?.is_admin) && user?.view_as !== "client";
   const { locale } = useI18n();
   useEffect(() => {
-    if (project && isAdminUser) void syncAutoNotes(project, t as never, locale).catch(() => 0);
+    if (project && isAdminUser && !isArchived(project)) void syncAutoNotes(project, t as never, locale).catch(() => 0);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [project?.id, isAdminUser]);
 
@@ -139,6 +140,16 @@ export function ProjectDetailPage() {
 
   const shared = { project, client, people, members, reload: load };
   const isAdmin = Boolean(user?.is_admin);
+  // A finished project is archived: read only for everyone until staff reopen it.
+  const archived = isArchived(project);
+  const asClientView = user?.user_type === "external" || user?.view_as === "client";
+  const canReopen = !asClientView && (isAdmin || user?.user_type === "internal");
+
+  async function reopen() {
+    if (!window.confirm(t("arch.reopenConfirm"))) return;
+    await db.update(schema.projects).set({ status: "active" }).where(eq(schema.projects.id, id));
+    await load();
+  }
 
   return (
     <div>
@@ -153,7 +164,7 @@ export function ProjectDetailPage() {
             {user?.user_type === "external" || user?.view_as === "client" ? null : <PunchRuleChip project={project} onClick={isAdmin ? () => setRuleOpen(true) : undefined} />}
             <StatusBadge value={project.status} />
             <PhaseBadge project={project} canEdit={user?.view_as !== "client" && (isAdmin || user?.user_type === "internal")} onChanged={() => void load()} />
-            {isAdmin || user?.user_type === "internal" ? (
+            {(isAdmin || user?.user_type === "internal") && !archived ? (
               <Button
                 variant="outline"
                 onClick={() => {
@@ -169,14 +180,31 @@ export function ProjectDetailPage() {
         }
       />
 
-      {section === "dashboard" && <ProjectOverview {...shared} />}
-      {section === "documents" && <ProjectDocuments {...shared} />}
-      {section === "tasks" && <ProjectSchedule {...shared} />}
-      {section === "notes" && <ProjectNotes {...shared} />}
-      {section === "forms" && <ProjectForms {...shared} />}
-      {section === "safety" && <ProjectSafety {...shared} />}
-      {section === "qrt" && <ProjectQrt {...shared} />}
-      {section === "project_billing" && <ProjectBilling {...shared} />}
+      {archived ? (
+        <div role="status" className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-slate-500/30 bg-slate-500/10 px-4 py-3 text-sm">
+          <Archive className="size-5 shrink-0 text-slate-600 dark:text-slate-300" />
+          <p className="min-w-0 flex-1">
+            <span className="font-semibold">{t("arch.title")}</span> {asClientView ? t("arch.bodyClient") : t("arch.bodyStaff")}
+          </p>
+          {canReopen ? (
+            <Button size="sm" variant="outline" onClick={() => void reopen()}>
+              <RotateCcw className="size-4" />
+              {t("arch.reopen")}
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
+
+      <ArchiveContext.Provider value={archived}>
+        {section === "dashboard" && <ProjectOverview {...shared} />}
+        {section === "documents" && <ProjectDocuments {...shared} />}
+        {section === "tasks" && <ProjectSchedule {...shared} />}
+        {section === "notes" && <ProjectNotes {...shared} />}
+        {section === "forms" && <ProjectForms {...shared} />}
+        {section === "safety" && <ProjectSafety {...shared} />}
+        {section === "qrt" && <ProjectQrt {...shared} />}
+        {section === "project_billing" && <ProjectBilling {...shared} />}
+      </ArchiveContext.Provider>
 
       <Dialog open={ruleOpen} onOpenChange={setRuleOpen}>
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">

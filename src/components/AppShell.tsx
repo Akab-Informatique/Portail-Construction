@@ -1,5 +1,6 @@
 import { createContext, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { syncAllPhases } from "@/lib/phase-sync";
+import { ARCHIVED_EVENT } from "@/lib/project-archive";
 import { ChangeNotifications } from "@/components/ChangeNotifications";
 import { InstallAppButton } from "@/components/InstallAppButton";
 import { Logo } from "@/components/Logo";
@@ -620,6 +621,19 @@ export function AppShell() {
   useEffect(() => {
     setOpen(false);
   }, [location.pathname]);
+
+  // The database refuses any change to an archived (finished) project: say why, once.
+  useEffect(() => {
+    let last = 0;
+    const on = () => {
+      if (Date.now() - last < 3000) return;
+      last = Date.now();
+      window.alert(t("arch.blocked"));
+    };
+    window.addEventListener(ARCHIVED_EVENT, on);
+    return () => window.removeEventListener(ARCHIVED_EVENT, on);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [locale]);
 
   // Staff: every running project's phase follows its schedule (checked at most every two minutes while moving around).
   const lastPhaseSync = useRef(0);

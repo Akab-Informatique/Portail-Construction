@@ -120,6 +120,8 @@ const PROJECT_ROW_TABLES = [
 
 /** Deletes one project and everything inside it: quotes and invoices (with their files), notes, tasks, schedules and the rest. */
 export async function deleteProjectCascade(projectId: number) {
+  // An archived project is read only; deleting it for good first takes it out of that state.
+  await db.update(schema.projects).set({ status: "on_hold" }).where(eq(schema.projects.id, projectId));
   const files = await db.select().from(schema.billing_files).where(eq(schema.billing_files.project_id, projectId));
   for (const f of files.filter((x) => !x.parent_id)) await deleteBillingFile(f as BillingFile);
   // Anything left (annexes of a document that was already gone)

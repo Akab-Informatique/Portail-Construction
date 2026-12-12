@@ -4,6 +4,7 @@ import { asc, eq } from "drizzle-orm";
 import { CalendarDays, CheckCircle2, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Bookmark, Circle, Copy, FileUp, GanttChartSquare, Pencil, TableProperties, ListChecks, Lock, MessageSquare, Paperclip, Plus, RefreshCw, Rows3, Search, Trash2, TrendingUp } from "lucide-react";
 import { db, schema } from "../../../db";
 import { useAuth } from "@/lib/auth";
+import { useArchived } from "@/lib/project-archive";
 import { useI18n } from "@/lib/i18n";
 import type { MessageKey } from "@/lib/i18n/en";
 import { formatDate, todayISO } from "@/lib/format";
@@ -52,6 +53,9 @@ export function ProjectSchedule({ project, people }: SectionProps) {
   const { user, can } = useAuth();
   // A client account reads the schedule: no forecast, nothing to add or change, no task details.
   const viewer = user?.user_type === "external" || user?.view_as === "client";
+  // An archived (finished) project is read only for everyone, staff included: reopen it to change it.
+  const archived = useArchived();
+  const frozen = viewer || archived;
   const [params, setParams] = useSearchParams();
   const rawView = params.get("view");
   const view: View = rawView === "calendar" || rawView === "gantt" || rawView === "wbs" || (rawView === "forecast" && !viewer) ? rawView : "tasks";
@@ -140,7 +144,7 @@ export function ProjectSchedule({ project, people }: SectionProps) {
     ]);
     setDeps(depRows);
     // Phases take their dates and status from their tasks; a read-only account sees the same figures without saving them.
-    setTasks(await settlePhases(taskRows, !viewer));
+    setTasks(await settlePhases(taskRows, !frozen));
     setEvents(eventRows);
     const cc: Record<number, { done: number; total: number }> = {};
     for (const c of checks) {
@@ -153,7 +157,7 @@ export function ProjectSchedule({ project, people }: SectionProps) {
     for (const n of notes) nc[n.task_id] = (nc[n.task_id] ?? 0) + 1;
     setNoteCount(nc);
     setFileCount(files);
-  }, [project.id, viewer]);
+  }, [project.id, viewer, archived]);
   useEffect(() => {
     void load();
   }, [load]);
@@ -292,7 +296,7 @@ export function ProjectSchedule({ project, people }: SectionProps) {
   const openTask = tasks.find((x) => x.id === openId) ?? null;
   const detailTask = tasks.find((x) => x.id === detailId) ?? null;
   // Editing the whole schedule at once is its own right: administrators, and staff given "Edit the whole schedule".
-  const canBulk = !viewer && (Boolean(user?.is_admin) || can("tasks_bulk", "edit", { projectId: project.id }));
+  const canBulk = !frozen && (Boolean(user?.is_admin) || can("tasks_bulk", "edit", { projectId: project.id }));
   const who = (id: number | null) => people.find((p) => p.id === id)?.name ?? "";
   const today = todayISO();
 
@@ -343,7 +347,7 @@ export function ProjectSchedule({ project, people }: SectionProps) {
         <section className="space-y-2" aria-label={t("sch.schedulesLabel")}>
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">{t("sch.schedulesLabel")}</h2>
-            {!viewer && active ? (
+            {!frozen && active ? (
               <div className="flex w-full flex-wrap items-center gap-1 sm:ml-auto sm:w-auto">
                 <Button size="sm" variant="ghost" onClick={() => setNaming({ id: active.id, name: active.name, source: "blank", start: "", reset: true, status: active.status })}>
                   <Pencil className="size-4" />
@@ -388,7 +392,7 @@ export function ProjectSchedule({ project, people }: SectionProps) {
                 >
                   <span className="flex items-center gap-2">
                     <span className="truncate text-base font-semibold">{sc.name}</span>
-                    {viewer ? (
+                    {frozen ? (
                       sc.status !== "active" ? <span className="shrink-0 rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-semibold uppercase text-emerald-700 dark:text-emerald-400">{t(`sch.status.${sc.status}` as "sch.status.draft")}</span> : null
                     ) : (
                       <select
@@ -415,7 +419,7 @@ export function ProjectSchedule({ project, people }: SectionProps) {
                 </div>
               );
             })}
-            {!viewer ? (
+            {!frozen ? (
               <button type="button" onClick={() => openNew("blank")} className="flex min-h-[76px] items-center justify-center gap-2 rounded-xl border border-dashed px-4 py-3 text-sm font-medium text-muted-foreground transition-colors hover:border-primary hover:text-foreground">
                 <Plus className="size-4" />
                 {t("sch.scheduleNew")}
@@ -439,7 +443,7 @@ export function ProjectSchedule({ project, people }: SectionProps) {
             </button>
           ))}
         </div>
-        <div className={cn("flex w-full flex-col gap-2 sm:w-auto sm:items-end", viewer && "hidden")}>
+        <div className={cn("flex w-full flex-col gap-2 sm:w-auto sm:items-end", frozen && "hidden")}>
           <div className="flex flex-wrap items-center gap-2">
             {view === "calendar" ? (
               <Button variant="outline" onClick={() => setEventOpen(true)}>
@@ -530,7 +534,7 @@ export function ProjectSchedule({ project, people }: SectionProps) {
                       >
                         <ChevronDown className={cn("size-4 shrink-0 transition-transform duration-300", isFolded && "-rotate-90")} />
                         <span className="min-w-0 flex-1 truncate font-semibold">{g.title}</span>
-                        {!viewer && g.phase ? (
+                        {!frozen && g.phase ? (
                           <span
                             role="button"
                             tabIndex={0}
@@ -553,7 +557,7 @@ export function ProjectSchedule({ project, people }: SectionProps) {
                             <Plus className="size-3.5" />
                           </span>
                         ) : null}
-                        {!viewer && g.phase ? (
+                        {!frozen && g.phase ? (
                           <span
                             role="button"
                             tabIndex={0}
@@ -587,7 +591,7 @@ export function ProjectSchedule({ project, people }: SectionProps) {
                             {g.items.length === 0 ? (
                               <li className="flex flex-wrap items-center gap-3 rounded-xl border border-dashed px-4 py-3 text-sm text-muted-foreground">
                                 {t("sch.emptyPhase")}
-                                {!viewer && g.phase ? (
+                                {!frozen && g.phase ? (
                                   <Button size="sm" variant="outline" onClick={() => { setAddPreset({ kind: "task", parentId: g.phase!.id }); setAddOpen(true); }}>
                                     <Plus className="size-4" />
                                     {t("wbs.addTask")}
@@ -614,7 +618,7 @@ export function ProjectSchedule({ project, people }: SectionProps) {
                                       type="button"
                                       aria-label={t("sch.toggleDone")}
                                       className="shrink-0"
-                                      disabled={viewer}
+                                      disabled={frozen}
                                       onClick={(e) => {
                                         e.stopPropagation();
                                         void toggleDone(task);
@@ -681,7 +685,7 @@ export function ProjectSchedule({ project, people }: SectionProps) {
                                     ) : null}
                                     <StatusBadge value={task.status} />
                                     {task.assigned_to ? <UserAvatar name={who(task.assigned_to)} size="sm" /> : null}
-                                    {viewer ? null : (
+                                    {frozen ? null : (
                                       <button
                                         type="button"
                                         aria-label={t("sch.modify")}
@@ -695,7 +699,7 @@ export function ProjectSchedule({ project, people }: SectionProps) {
                                         <Pencil className="size-4" />
                                       </button>
                                     )}
-                                    {viewer ? null : (
+                                    {frozen ? null : (
                                       <Button
                                         type="button"
                                         variant="ghost"
@@ -763,9 +767,9 @@ export function ProjectSchedule({ project, people }: SectionProps) {
           check={checkCount}
           people={people}
           onOpen={setDetailId}
-          onEdit={viewer ? undefined : setOpenId}
-          onDelete={viewer ? undefined : (task) => void removeTask(task)}
-          readOnly={viewer}
+          onEdit={frozen ? undefined : setOpenId}
+          onDelete={frozen ? undefined : (task) => void removeTask(task)}
+          readOnly={frozen}
           onAdd={(kind, parentId) => {
             setAddPreset({ kind, parentId });
             setAddOpen(true);
@@ -796,6 +800,7 @@ export function ProjectSchedule({ project, people }: SectionProps) {
         deps={deps}
         people={people}
         viewer={viewer}
+        locked={archived}
         onClose={() => setDetailId(null)}
         onEdit={(id) => {
           setDetailId(null);
@@ -804,7 +809,7 @@ export function ProjectSchedule({ project, people }: SectionProps) {
         onNavigate={setDetailId}
       />
       {canBulk ? <BulkEditDialog open={bulkOpen} project={project} tasks={tasks} scheduleId={active?.id || null} onClose={() => setBulkOpen(false)} onSaved={() => void load()} /> : null}
-      {viewer ? null : <TaskDrawer project={project} task={openTask} people={people} phases={phases} allTasks={tasks} deps={deps} open={openTask !== null} onClose={() => setOpenId(null)} onChanged={() => void load()} notifyClients={active?.status !== "draft"} />}
+      {frozen ? null : <TaskDrawer project={project} task={openTask} people={people} phases={phases} allTasks={tasks} deps={deps} open={openTask !== null} onClose={() => setOpenId(null)} onChanged={() => void load()} notifyClients={active?.status !== "draft"} />}
 
       <Dialog open={!!naming} onOpenChange={(o) => !o && setNaming(null)}>
         <DialogContent>
@@ -906,7 +911,7 @@ export function ProjectSchedule({ project, people }: SectionProps) {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-      {viewer ? null : <ScheduleImportDialog open={importOpen} project={project} existing={tasks.length} scheduleId={active?.id || null} userId={user?.id} onClose={() => setImportOpen(false)} onDone={() => void load()} />}
+      {frozen ? null : <ScheduleImportDialog open={importOpen} project={project} existing={tasks.length} scheduleId={active?.id || null} userId={user?.id} onClose={() => setImportOpen(false)} onDone={() => void load()} />}
       <AddTaskDialog
         open={addOpen}
         people={people}

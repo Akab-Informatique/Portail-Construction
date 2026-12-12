@@ -219,7 +219,8 @@ function FolderSection({
   collapsible?: boolean;
 }) {
   const { t } = useI18n();
-  const [shown, setShown] = useState(true);
+  // Archived (finished) projects stay folded away until asked for, so they do not crowd the page.
+  const [shown, setShown] = useState(!collapsible);
   if (jobs.length === 0 && collapsible) return null;
   const expanded = !collapsible || shown;
   return (

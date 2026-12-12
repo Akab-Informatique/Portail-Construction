@@ -144,12 +144,14 @@ async function notifyAsClient(user: Session, req: Req, res: Res) {
   if (!Number.isInteger(projectId) || projectId <= 0 || !event) return res.status(400).json({ error: "err.badRequest" });
 
   const project = (
-    await serverQuery("SELECT id, name, project_number, client_id FROM projects WHERE id = $1", [projectId])
-  ).rows[0] as { id: number; name: string; project_number: string; client_id: number } | undefined;
+    await serverQuery("SELECT id, name, project_number, client_id, status FROM projects WHERE id = $1", [projectId])
+  ).rows[0] as { id: number; name: string; project_number: string; client_id: number; status: string } | undefined;
   // Same rule as the rest of the portal: a client sees a project only through its own companies.
   const scope = await clientScopeOf(user);
   const allowed = project && (scope === "*" || scope.split(",").map(Number).includes(project.client_id));
   if (!project || !allowed) return res.status(403).json({ error: "err.forbidden" });
+  // An archived (finished) project takes no more messages from its clients.
+  if (project.status === "completed") return res.status(409).json({ error: "project.archived" });
   if (clientThrottled(user.id)) return res.status(429).json({ error: "err.tooMany" });
 
   const people = (

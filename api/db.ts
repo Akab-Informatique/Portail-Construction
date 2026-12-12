@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import nodemailer from "nodemailer";
 import pg from "pg";
 import { MIGRATE_SQL } from "../src/db/migrate-sql.ts";
+import { ARCHIVE_SQL } from "../src/db/archive-sql.ts";
 import { hashPassword, hashPasswordParams, verifyPassword } from "./_lib/password.ts";
 import { mergeSmtp, type Smtp } from "./_lib/smtp.ts";
 import {
@@ -99,6 +100,8 @@ export async function ensureSchema() {
     for (const statement of statementsOf(MIGRATE_SQL)) {
       await client.query(statement);
     }
+    // A finished (archived) project is read only: the lock lives in the database.
+    await client.query(ARCHIVE_SQL);
     migrated = true;
   } finally {
     client.release();
@@ -1805,6 +1808,11 @@ export async function handleDbRequest(req: { method?: string; body?: any; header
     res.status(200).json({ rows });
   } catch (err) {
     console.error("db api error", err);
+    // The archive lock refused the change (the project is finished): say so instead of a generic failure.
+    if ((err as { code?: string; message?: string })?.code === "P0001" && /project\.archived/.test(String((err as { message?: string }).message))) {
+      res.status(409).json({ error: "project.archived" });
+      return;
+    }
     res.status(500).json({ error: "err.server" });
   } finally {
     if (changesAuth) invalidateAuthCache();

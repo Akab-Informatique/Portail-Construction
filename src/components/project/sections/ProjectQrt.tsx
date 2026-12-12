@@ -20,6 +20,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { useCanAct } from "@/lib/client-rights";
+import { useArchived } from "@/lib/project-archive";
 import type { SectionProps } from "./types";
 
 type Entry = typeof schema.project_qrt.$inferSelect;
@@ -52,7 +53,8 @@ export function ProjectQrt({ project, client, people, members }: SectionProps) {
   const [message, setMessage] = useState<string | null>(null);
   // A client account asks questions and reads the answers; it cannot answer, edit or delete.
   const viewer = user?.user_type === "external" || user?.view_as === "client";
-  const canAsk = useCanAct("qrt", "create");
+  const archived = useArchived();
+  const canAsk = useCanAct("qrt", "create") && !archived;
 
   const staff = people.filter((p) => p.user_type === "internal");
   const inCharge = members.map((m) => m.user_id);
@@ -255,7 +257,7 @@ export function ProjectQrt({ project, client, people, members }: SectionProps) {
                     </p>
                   )}
 
-                  <div className={cn("flex flex-wrap items-center justify-between gap-2", viewer && "hidden")}>
+                  <div className={cn("flex flex-wrap items-center justify-between gap-2", (viewer || archived) && "hidden")}>
                     <Button
                       size="sm"
                       variant={open ? "default" : "outline"}
@@ -281,7 +283,7 @@ export function ProjectQrt({ project, client, people, members }: SectionProps) {
                       <Trash2 className="size-4" />
                     </Button>
                   </div>
-                  {viewer && !fileCount[e.id] && e.asked_by !== user?.id ? null : <Attachments projectId={project.id} owner="qrt" ownerId={e.id} canEdit={!viewer || e.asked_by === user?.id} compact={!fileCount[e.id]} onChange={() => void load()} />}
+                  {viewer && !fileCount[e.id] && e.asked_by !== user?.id ? null : <Attachments projectId={project.id} owner="qrt" ownerId={e.id} canEdit={!archived && (!viewer || e.asked_by === user?.id)} compact={!fileCount[e.id]} onChange={() => void load()} />}
                 </Card>
               </li>
             );
@@ -325,7 +327,7 @@ export function ProjectQrt({ project, client, people, members }: SectionProps) {
                 </ul>
               ) : null}
             </div>
-            {viewer ? null : (
+            {viewer || archived ? null : (
               <>
                 <label className="flex cursor-pointer items-center gap-2 text-sm">
                   <input type="checkbox" checked={fromClient} onChange={(e) => setFromClient(e.target.checked)} />

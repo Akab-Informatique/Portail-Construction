@@ -1,5 +1,6 @@
 import { drizzle as drizzleProxy } from "drizzle-orm/pg-proxy";
 import * as schema from "./schema";
+import { ARCHIVED_EVENT } from "../lib/project-archive";
 
 export { schema };
 
@@ -16,6 +17,7 @@ async function remoteQuery(sql: string, params: unknown[]) {
   });
   const data = (await res.json().catch(() => ({}))) as { rows?: unknown[][]; error?: string };
   if (!res.ok) {
+    if (data.error === "project.archived") window.dispatchEvent(new Event(ARCHIVED_EVENT));
     throw new Error(data.error || `err.server:${res.status}`);
   }
   return { rows: data.rows ?? [] };
@@ -27,18 +29,26 @@ async function remoteQuery(sql: string, params: unknown[]) {
  */
 function createLocal() {
   const client = (async () => {
-    const [{ PGlite }, { MIGRATE_SQL }] = await Promise.all([
+    const [{ PGlite }, { MIGRATE_SQL }, { ARCHIVE_SQL }] = await Promise.all([
       import("@electric-sql/pglite"),
       import("./migrate-sql"),
+      import("./archive-sql"),
     ]);
     const pg = new PGlite("idb://app-db");
     (window as any).__devs_pglite = pg;
     await pg.exec(MIGRATE_SQL);
+    await pg.exec(ARCHIVE_SQL);
     return pg;
   })();
   const query: QueryFn = async (sql, params) => {
     const pg = await client;
-    const result = await pg.query<unknown[]>(sql, params, { rowMode: "array" });
+    const result = await pg.query<unknown[]>(sql, params, { rowMode: "array" }).catch((err: unknown) => {
+      if (err instanceof Error && /project\.archived/.test(err.message)) {
+        window.dispatchEvent(new Event(ARCHIVED_EVENT));
+        throw new Error("project.archived");
+      }
+      throw err;
+    });
     // Match the production API, which serializes timestamps as ISO strings.
     return {
       rows: result.rows.map((row) => row.map((cell) => (cell instanceof Date ? cell.toISOString() : cell))),
