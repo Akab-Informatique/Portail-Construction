@@ -654,6 +654,7 @@ export const fr: Record<MessageKey, string> = {
   "frm.addRow": "Ajouter un autre",
   "frm.required": "Veuillez remplir les réponses obligatoires :",
   "frm.save": "Enregistrer dans le classeur",
+  "frm.hours.placeholder": "ex. 7,5 ou 7h30 ou 7 1/4",
   "frm.pdfTitle": "Formulaire",
   "frm.copy": "copie",
   "frm.b.new": "Créer un formulaire",

@@ -652,6 +652,7 @@ export const en = {
   "frm.addRow": "Add another",
   "frm.required": "Please fill in the required answers:",
   "frm.save": "Save to the binder",
+  "frm.hours.placeholder": "e.g. 7.5 or 7:30 or 7 1/4",
   "frm.pdfTitle": "Form",
   "frm.copy": "copy",
   "frm.b.new": "Create a form",

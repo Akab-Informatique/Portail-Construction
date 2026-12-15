@@ -24,7 +24,23 @@ export type FormField = {
   required?: boolean;
   /** For "select": the choices. */
   options?: string[];
+  /** Filled in by itself on a new form: "user" puts the name of the person signed in (the foreman of the daily log). */
+  prefill?: "user";
 };
+
+/** Reads hours typed as 7,5 or 7.5 or 7:30 or 7h30 or 7 1/2, rounded to the nearest quarter hour. Empty when unreadable. */
+export function parseQuarterHours(raw: string): string {
+  const s = raw.trim().toLowerCase().replace(",", ".");
+  if (!s) return "";
+  let n: number | null = null;
+  const hm = s.match(/^(\d+)\s*[h:]\s*(\d{1,2})?$/);
+  const frac = s.match(/^(?:(\d+)\s+)?(\d)\s*\/\s*(\d)$/);
+  if (hm) n = Number(hm[1]) + Number(hm[2] ?? 0) / 60;
+  else if (frac && Number(frac[3]) > 0) n = Number(frac[1] ?? 0) + Number(frac[2]) / Number(frac[3]);
+  else if (/^\d*\.?\d+$/.test(s)) n = Number(s);
+  if (n === null || !Number.isFinite(n) || n < 0) return "";
+  return String(Math.round(n * 4) / 4);
+}
 
 export type FormSection = {
   id: string;
@@ -65,34 +81,30 @@ export function builtinForms(locale: Locale): FormTemplate[] {
       key: "builtin:daily-log",
       builtin: true,
       name: fr ? "Journal quotidien du chantier de construction" : "Daily construction site log",
-      description: fr ? "Contremaître, visiteurs, travail effectué et main-d’œuvre de la journée." : "Foreman, visitors, work done and labour of the day.",
+      description: fr ? "Contremaître, travail effectué par chaque travailleur ou sous-traitant et sommaire de la journée." : "Foreman, work done by each worker or subcontractor, and summary of the day.",
       def: {
         sections: [
           {
             id: "general",
             fields: [
-              f("foreman", fr ? "Contremaître" : "Foreman", "text", { required: true }),
-              f("contract", fr ? "No de contrat" : "Contract no.", "text", { required: true }),
+              f("foreman", fr ? "Contremaître" : "Foreman", "text", { required: true, prefill: "user" }),
               f("date", "Date", "date", { required: true }),
             ],
-          },
-          {
-            id: "visitors",
-            title: fr ? "Visiteurs" : "Visitors",
-            repeat: true,
-            addLabel: fr ? "Ajouter un visiteur" : "Add a visitor",
-            fields: [f("name", fr ? "Nom du visiteur" : "Visitor name"), f("reason", fr ? "Raison de la visite" : "Reason for the visit")],
-          },
-          {
-            id: "summary",
-            fields: [f("summary", fr ? "Sommaire du travail effectué aujourd’hui" : "Summary of today’s work", "longtext", { required: true })],
           },
           {
             id: "workers",
             title: fr ? "Travail effectué par" : "Work done by",
             repeat: true,
             addLabel: fr ? "Ajouter un travailleur" : "Add a worker",
-            fields: [f("name", fr ? "Nom du travailleur" : "Worker name"), f("trade", fr ? "Métier du travailleur" : "Worker’s trade"), f("hours", fr ? "Nombre d’heures effectuées" : "Hours worked", "number")],
+            fields: [
+              f("name", fr ? "Nom du travailleur" : "Worker name"),
+              f("supplier", fr ? "Sous-traitant / Fournisseur" : "Subcontractor / Supplier"),
+              f("hours", fr ? "Nombre d’heures effectuées" : "Hours worked", "number"),
+            ],
+          },
+          {
+            id: "summary",
+            fields: [f("summary", fr ? "Sommaire du travail effectué aujourd’hui" : "Summary of today’s work", "longtext", { required: true })],
           },
           { id: "photos", title: "Photos", fields: [f("photos", "Photos", "photo")] },
         ],

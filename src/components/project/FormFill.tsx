@@ -8,7 +8,7 @@ import { useI18n } from "@/lib/i18n";
 import { todayISO } from "@/lib/format";
 import { projectColor } from "@/lib/project-colors";
 import { logActivity } from "@/lib/activity";
-import { blankData, blankRow, missingRequired, NUMBERED_FORMS, nextFormNumber, numberOf, parseData, photosOf, type FormData, type FormDef, type FormField } from "@/lib/forms";
+import { blankData, blankRow, missingRequired, NUMBERED_FORMS, nextFormNumber, numberOf, parseData, parseQuarterHours, photosOf, type FormData, type FormDef, type FormField } from "@/lib/forms";
 import { exportFormsPdf } from "@/lib/forms-pdf";
 import { addAttachment, attachmentsForPdf, MAX_FILE_BYTES, photoDataUrl, type PdfAttachment } from "@/lib/project-files";
 import { Attachments } from "@/components/project/Attachments";
@@ -70,7 +70,12 @@ export function FormFill({
       setDate(target.entry.entry_date);
       setReadOnly(!target.edit);
     } else {
-      setData(blankData(target.def, today));
+      // The foreman (any field marked to fill itself) starts with the name of the employee signed in.
+      const blank = blankData(target.def, today);
+      for (const s of target.def.sections)
+        for (const fl of s.fields)
+          if ((fl.prefill === "user" || (target.key === "builtin:daily-log" && fl.id === "foreman")) && user?.name && blank[s.id]?.[0]) blank[s.id][0][fl.id] = user.name;
+      setData(blank);
       setDate(today);
       setReadOnly(false);
     }
@@ -97,7 +102,12 @@ export function FormFill({
     setBusy(true);
     try {
       // A numbered form (a work order) gets its running number the first time it is saved, and keeps it.
+      // Hours typed as 7,5 or 7h30 are kept as 7.5 (to the quarter hour).
       const toSave: FormData = { ...data };
+      for (const s of def.sections) {
+        const numbers = s.fields.filter((fl) => fl.type === "number");
+        if (numbers.length && toSave[s.id]) toSave[s.id] = toSave[s.id].map((row) => ({ ...row, ...Object.fromEntries(numbers.map((fl) => [fl.id, parseQuarterHours(row[fl.id] ?? "")])) }));
+      }
       if (!target.entry && !numberOf(toSave)) {
         const number = await nextFormNumber(target.key);
         if (number) toSave._meta = [{ number }];
@@ -225,7 +235,23 @@ export function FormFill({
       case "time":
         return <Input type="time" value={value} onChange={(e) => set(e.target.value)} />;
       case "number":
-        return <Input type="number" min={0} step="0.25" value={value} onChange={(e) => set(e.target.value)} />;
+        return (
+          <div className="space-y-1.5">
+            <Input type="text" inputMode="decimal" placeholder={t("frm.hours.placeholder")} value={value} onChange={(e) => set(e.target.value)} onBlur={(e) => set(parseQuarterHours(e.target.value))} />
+            <div className="flex flex-wrap gap-1.5">
+              {[0.25, 0.5].map((step) => (
+                <button key={step} type="button" className="h-7 rounded-md border px-2 text-xs font-medium text-muted-foreground hover:bg-muted" onClick={() => set(String((Number(parseQuarterHours(value)) || 0) + step))}>
+                  +{step === 0.25 ? "¼" : "½"} h
+                </button>
+              ))}
+              {[1, 4, 8].map((h) => (
+                <button key={h} type="button" className="h-7 rounded-md border px-2 text-xs font-medium text-muted-foreground hover:bg-muted" onClick={() => set(String((Number(parseQuarterHours(value)) || 0) + h))}>
+                  +{h} h
+                </button>
+              ))}
+            </div>
+          </div>
+        );
       case "yesno":
         return (
           <div className="grid max-w-xs grid-cols-2 gap-2">
