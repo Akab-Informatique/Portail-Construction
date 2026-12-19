@@ -196,7 +196,39 @@ export async function buildFormsPdf(input: FormsPdfInput): Promise<Blob> {
             y += 12;
             continue;
           }
-          const answer = answerOf(row, fl) || "—";
+          if (fl.type === "signature") {
+            pdf.setFont("helvetica", "normal");
+            pdf.setFontSize(9.5);
+            const sigLabel = pdf.splitTextToSize(fl.label, innerW) as string[];
+            const img = row[fl.id];
+            let sigH = 14;
+            let props: { width: number; height: number; fileType: string } | null = null;
+            if (img) {
+              try {
+                props = pdf.getImageProperties(img);
+                sigH = Math.min(70, (props.height / props.width) * 200);
+              } catch {
+                props = null;
+              }
+            }
+            ensure(sigLabel.length * 12 + sigH + 16);
+            pdf.setTextColor(...MUTED);
+            pdf.text(sigLabel, M, y);
+            y += sigLabel.length * 12 + 4;
+            if (props) {
+              pdf.addImage(img, props.fileType, M, y, sigH * (props.width / props.height), sigH, undefined, "FAST");
+            } else {
+              pdf.setFont("helvetica", "bold");
+              pdf.setTextColor(...INK);
+              pdf.text("—", M, y + 10);
+            }
+            y += sigH + 4;
+            pdf.setDrawColor(...LINE);
+            pdf.setLineWidth(0.5);
+            pdf.line(M, y, W - M, y);
+            y += 12;
+            continue;
+          }          const answer = answerOf(row, fl) || "—";
           pdf.setFont("helvetica", "normal");
           pdf.setFontSize(9.5);
           const labelLines = pdf.splitTextToSize(fl.label, fl.type === "longtext" ? innerW : labelW - 10) as string[];

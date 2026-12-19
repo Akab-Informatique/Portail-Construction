@@ -3,7 +3,7 @@ import { db, dbReady, schema } from "../db";
 import { cleanRule, formatNumber, loadNumbering, parseNumber } from "./form-numbering";
 import type { Locale } from "./types";
 
-export type FieldType = "text" | "longtext" | "date" | "time" | "number" | "yesno" | "select" | "photo";
+export type FieldType = "text" | "longtext" | "date" | "time" | "number" | "yesno" | "select" | "photo" | "signature";
 
 /** A photo answer is a list of pictures kept inside the form (stored as JSON in the answer). */
 export type FormPhoto = { name: string; data: string };
@@ -26,6 +26,10 @@ export type FormField = {
   options?: string[];
   /** Filled in by itself on a new form: "user" puts the name of the person signed in (the foreman of the daily log). */
   prefill?: "user";
+  /** For "text": the answer is written in block capitals (a name next to a signature). */
+  caps?: boolean;
+  /** For "number": hours worked, worked out from the ids of a start and an end time field of the same row. */
+  calcHours?: [string, string];
 };
 
 /** Reads hours typed as 7,5 or 7.5 or 7:30 or 7h30 or 7 1/2, rounded to the nearest quarter hour. Empty when unreadable. */
@@ -40,6 +44,25 @@ export function parseQuarterHours(raw: string): string {
   else if (/^\d*\.?\d+$/.test(s)) n = Number(s);
   if (n === null || !Number.isFinite(n) || n < 0) return "";
   return String(Math.round(n * 4) / 4);
+}
+
+/** Hours between two "HH:MM" times, as a number with up to two decimals ("" when either is missing or the end is not after the start). */
+export function hoursBetween(start: string | undefined, end: string | undefined): string {
+  const m = (v?: string) => {
+    const x = /^(\d{1,2}):(\d{2})/.exec(v ?? "");
+    return x ? Number(x[1]) * 60 + Number(x[2]) : null;
+  };
+  const a = m(start);
+  const b = m(end);
+  if (a === null || b === null || b <= a) return "";
+  return String(Math.round(((b - a) / 60) * 100) / 100);
+}
+
+/** Recomputes the calculated fields of a row after one of its answers changed. */
+export function withCalculated(section: { fields: FormField[] }, row: Record<string, string>): Record<string, string> {
+  const next = { ...row };
+  for (const fl of section.fields) if (fl.calcHours) next[fl.id] = hoursBetween(row[fl.calcHours[0]], row[fl.calcHours[1]]);
+  return next;
 }
 
 export type FormSection = {
@@ -99,7 +122,9 @@ export function builtinForms(locale: Locale): FormTemplate[] {
             fields: [
               f("name", fr ? "Nom du travailleur" : "Worker name"),
               f("supplier", fr ? "Sous-traitant / Fournisseur" : "Subcontractor / Supplier"),
-              f("hours", fr ? "Nombre d’heures effectuées" : "Hours worked", "number"),
+              f("arrival", fr ? "Heure d’arrivée" : "Arrival time", "time"),
+              f("departure", fr ? "Heure de départ" : "Departure time", "time"),
+              f("hours", fr ? "Nombre d’heures effectuées" : "Hours worked", "number", { calcHours: ["arrival", "departure"] }),
             ],
           },
           {
@@ -129,7 +154,11 @@ export function builtinForms(locale: Locale): FormTemplate[] {
           {
             id: "time",
             title: fr ? "Temps alloué et d’exécution" : "Time allowed and spent",
-            fields: [f("arrival", fr ? "Heure d’arrivée" : "Arrival time", "time", { required: true }), f("departure", fr ? "Heure de départ" : "Departure time", "time", { required: true })],
+            fields: [
+              f("arrival", fr ? "Heure d’arrivée" : "Arrival time", "time", { required: true }),
+              f("departure", fr ? "Heure de départ" : "Departure time", "time", { required: true }),
+              f("hours", fr ? "Nombre d’heures effectuées" : "Hours worked", "number", { calcHours: ["arrival", "departure"] }),
+            ],
           },
           {
             id: "description",
@@ -144,7 +173,11 @@ export function builtinForms(locale: Locale): FormTemplate[] {
           {
             id: "authorized",
             title: fr ? "Autorisé par" : "Authorised by",
-            fields: [f("name", fr ? "Nom" : "Name"), f("date", "Date", "date")],
+            fields: [
+              f("signature", fr ? "Signature (client ou sous-traitant)" : "Signature (client or subcontractor)", "signature"),
+              f("name", fr ? "Nom en lettres carrées" : "Name in block letters", "text", { caps: true }),
+              f("date", "Date", "date"),
+            ],
           },
         ],
       },
@@ -249,7 +282,7 @@ export async function backfillFormNumbers(): Promise<number> {
   return done;
 }
 
-export const FIELD_TYPES: FieldType[] = ["text", "longtext", "date", "time", "number", "yesno", "select", "photo"];
+export const FIELD_TYPES: FieldType[] = ["text", "longtext", "date", "time", "number", "yesno", "select", "photo", "signature"];
 
 /** One empty row of answers for a section. */
 export const blankRow = (section: FormSection, today: string): Record<string, string> =>

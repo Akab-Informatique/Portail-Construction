@@ -8,7 +8,7 @@ import { useI18n } from "@/lib/i18n";
 import { todayISO } from "@/lib/format";
 import { projectColor } from "@/lib/project-colors";
 import { logActivity } from "@/lib/activity";
-import { blankData, blankRow, missingRequired, NUMBERED_FORMS, nextFormNumber, numberOf, parseData, parseQuarterHours, photosOf, type FormData, type FormDef, type FormField } from "@/lib/forms";
+import { blankData, blankRow, missingRequired, NUMBERED_FORMS, nextFormNumber, numberOf, parseData, parseQuarterHours, photosOf, withCalculated, type FormData, type FormDef, type FormField } from "@/lib/forms";
 import { exportFormsPdf } from "@/lib/forms-pdf";
 import { addAttachment, attachmentsForPdf, MAX_FILE_BYTES, photoDataUrl, type PdfAttachment } from "@/lib/project-files";
 import { Attachments } from "@/components/project/Attachments";
@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { SignaturePad } from "@/components/SignaturePad";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
@@ -91,8 +92,10 @@ export function FormFill({
   const questionCount = useMemo(() => (def ? def.sections.reduce((n, s) => n + s.fields.length, 0) : 0), [def]);
   if (!target || !def) return null;
 
-  const setCell = (sectionId: string, row: number, fieldId: string, value: string) =>
-    setData((prev) => ({ ...prev, [sectionId]: (prev[sectionId] ?? []).map((r, i) => (i === row ? { ...r, [fieldId]: value } : r)) }));
+  const setCell = (sectionId: string, row: number, fieldId: string, value: string) => {
+    const section = def.sections.find((s) => s.id === sectionId) ?? { fields: [] };
+    setData((prev) => ({ ...prev, [sectionId]: (prev[sectionId] ?? []).map((r, i) => (i === row ? withCalculated(section, { ...r, [fieldId]: value }) : r)) }));
+  };
 
   async function save() {
     if (!target || !def) return;
@@ -226,15 +229,34 @@ export function FormFill({
         </div>
       );
     }
+    if (fl.type === "signature") {
+      return (
+        <div className="space-y-1.5 sm:col-span-2">
+          {readOnly ? (
+            value ? <img src={value} alt={fl.label} className="h-28 rounded-md border bg-white object-contain" /> : <p className="text-sm text-muted-foreground">—</p>
+          ) : (
+            <>
+              <SignaturePad value={value} onChange={set} label={fl.label} />
+              <Button type="button" size="sm" variant="ghost" onClick={() => set("")} disabled={!value}>
+                {t("frm.clearSignature")}
+              </Button>
+            </>
+          )}
+        </div>
+      );
+    }
     if (readOnly) return <p className="min-h-6 whitespace-pre-wrap border-b border-dashed pb-1 text-sm font-medium">{value || "—"}</p>;
     switch (fl.type) {
       case "longtext":
         return <Textarea rows={3} value={value} onChange={(e) => set(e.target.value)} />;
       case "date":
         return <Input type="date" value={value} onChange={(e) => set(e.target.value)} />;
+      case "text":
+        return <Input value={value} className={fl.caps ? "uppercase" : undefined} onChange={(e) => set(fl.caps ? e.target.value.toUpperCase() : e.target.value)} />;
       case "time":
         return <Input type="time" value={value} onChange={(e) => set(e.target.value)} />;
       case "number":
+        if (fl.calcHours) return <Input type="number" readOnly value={value} title={t("frm.autoHours")} className="bg-muted/50" />;
         return (
           <div className="space-y-1.5">
             <Input type="text" inputMode="decimal" placeholder={t("frm.hours.placeholder")} value={value} onChange={(e) => set(e.target.value)} onBlur={(e) => set(parseQuarterHours(e.target.value))} />
@@ -341,7 +363,7 @@ export function FormFill({
                       </div>
                     ) : null}
                     {section.fields.map((fl) => (
-                      <div key={fl.id} className={cn("grid gap-1.5 sm:items-start sm:gap-6", fl.type === "photo" ? "sm:grid-cols-1" : "sm:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]")}>
+                      <div key={fl.id} className={cn("grid gap-1.5 sm:items-start sm:gap-6", fl.type === "photo" || fl.type === "signature" ? "sm:grid-cols-1" : "sm:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]")}>
                         <Label className="pt-2 text-[13px] leading-snug">
                           {fl.label}
                           {fl.required && !readOnly ? <span className="text-destructive"> *</span> : null}
